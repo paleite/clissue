@@ -290,6 +290,29 @@ function validateRegistryReferences(frontMatter, registries) {
       message: `stateName does not match stateId (${state.name})`,
     });
   }
+  if (state && !state.type) {
+    diagnostics.push({
+      level: "error",
+      field: "state.type",
+      message: "Workflow state is missing required type",
+    });
+  } else if (state) {
+    const allowedTypes = [
+      "triage",
+      "backlog",
+      "unstarted",
+      "started",
+      "completed",
+      "canceled",
+    ];
+    if (!allowedTypes.includes(state.type)) {
+      diagnostics.push({
+        level: "error",
+        field: "state.type",
+        message: `Invalid workflow state type: ${state.type}`,
+      });
+    }
+  }
 
   const labelIds = frontMatter.labelIds ?? [];
   for (const labelId of labelIds) {

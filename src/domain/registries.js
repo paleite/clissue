@@ -59,25 +59,50 @@ export async function ensureDefaultRegistries(repoRoot, config) {
   }
 
   if (!(await fileExists(statesPath))) {
+    const teamId = await readPrimaryTeamId(teamsPath);
     const statesDoc = stringifyYaml({
       states: [
         {
           id: cryptoRandomId(),
-          teamId: await readPrimaryTeamId(teamsPath),
-          name: "Todo",
+          teamId,
+          name: "Backlog",
+          type: "backlog",
           position: 1,
         },
         {
           id: cryptoRandomId(),
-          teamId: await readPrimaryTeamId(teamsPath),
-          name: "In Progress",
+          teamId,
+          name: "Todo",
+          type: "unstarted",
           position: 2,
         },
         {
           id: cryptoRandomId(),
-          teamId: await readPrimaryTeamId(teamsPath),
-          name: "Done",
+          teamId,
+          name: "In Progress",
+          type: "started",
           position: 3,
+        },
+        {
+          id: cryptoRandomId(),
+          teamId,
+          name: "Done",
+          type: "completed",
+          position: 4,
+        },
+        {
+          id: cryptoRandomId(),
+          teamId,
+          name: "Canceled",
+          type: "canceled",
+          position: 5,
+        },
+        {
+          id: cryptoRandomId(),
+          teamId,
+          name: "Duplicate",
+          type: "canceled",
+          position: 6,
         },
       ],
     });
