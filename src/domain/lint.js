@@ -155,6 +155,14 @@ export async function lintRepo(repoRoot, config, { fix }) {
       })),
     );
 
+    const attachmentDiagnostics = await validateAttachments(issueDir);
+    diagnostics.push(
+      ...attachmentDiagnostics.map((diag) => ({
+        ...diag,
+        filePath: path.join(issueDir, "attachments.yml"),
+      })),
+    );
+
     if (fix) {
       await removeEmptyYaml(path.join(issueDir, "relations.yml"), "relations");
       await removeEmptyYaml(
@@ -376,6 +384,14 @@ async function validateRelations(issueDir, issueFolder, issueIdMap) {
   const raw = await readText(relationsPath);
   const parsed = parseYaml(raw) || {};
   const relations = parsed.relations ?? [];
+  if (relations.length === 0) {
+    diagnostics.push({
+      level: "warning",
+      field: "relations.yml",
+      message: "relations.yml is empty and can be removed",
+    });
+    return diagnostics;
+  }
   for (const relation of relations) {
     if (!relation.relatedIssueId) {
       diagnostics.push({
@@ -393,6 +409,25 @@ async function validateRelations(issueDir, issueFolder, issueIdMap) {
         message: `Unknown relatedIssueId: ${relation.relatedIssueId}`,
       });
     }
+  }
+  return diagnostics;
+}
+
+async function validateAttachments(issueDir) {
+  const diagnostics = [];
+  const attachmentsPath = path.join(issueDir, "attachments.yml");
+  if (!(await fileExists(attachmentsPath))) {
+    return diagnostics;
+  }
+  const raw = await readText(attachmentsPath);
+  const parsed = parseYaml(raw) || {};
+  const attachments = parsed.attachments ?? [];
+  if (attachments.length === 0) {
+    diagnostics.push({
+      level: "warning",
+      field: "attachments.yml",
+      message: "attachments.yml is empty and can be removed",
+    });
   }
   return diagnostics;
 }
