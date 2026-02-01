@@ -1,0 +1,39 @@
+import path from "path";
+import { loadConfig } from "../config.js";
+import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
+import {
+  readAttachments,
+  writeAttachments,
+  addFileAttachment,
+  addUrlAttachment,
+} from "../domain/attachments.js";
+import { nowIso } from "../utils/fs.js";
+
+export async function attachCommand(options) {
+  const repoRoot = process.cwd();
+  const { config } = await loadConfig(repoRoot);
+  const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
+
+  const { frontMatter, body } = await readIssue(issueDir);
+  const { attachments } = await readAttachments(issueDir);
+  const createdAtIso = nowIso();
+
+  if (options.file) {
+    const attachment = await addFileAttachment(
+      issueDir,
+      options.file,
+      null,
+      createdAtIso,
+    );
+    attachments.push(attachment);
+  } else if (options.url) {
+    attachments.push(addUrlAttachment(options.url, createdAtIso));
+  } else {
+    throw new Error("Provide --file or --url");
+  }
+
+  await writeAttachments(issueDir, attachments);
+  const updated = touchUpdatedAt(frontMatter);
+  await writeIssueFile(issueDir, updated, body);
+  console.log(`Attachment added to ${options.identifier}`);
+}

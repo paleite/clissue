@@ -1,0 +1,28 @@
+import path from "path";
+import crypto from "crypto";
+import { parseYaml, stringifyYaml } from "../utils/yaml.js";
+import { readText, writeText, fileExists } from "../utils/fs.js";
+
+export async function readRelations(issueDir) {
+  const relationsPath = path.join(issueDir, "relations.yml");
+  if (!(await fileExists(relationsPath))) {
+    return { relations: [] };
+  }
+  const raw = await readText(relationsPath);
+  const parsed = parseYaml(raw) || {};
+  return { relations: parsed.relations ?? [] };
+}
+
+export async function writeRelations(issueDir, relations) {
+  const relationsPath = path.join(issueDir, "relations.yml");
+  const content = stringifyYaml({ relations });
+  await writeText(relationsPath, content);
+}
+
+export function buildRelation({ type, relatedIssueId }) {
+  return {
+    relationId: crypto.randomUUID(),
+    type,
+    relatedIssueId,
+  };
+}
