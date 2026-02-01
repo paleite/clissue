@@ -17,8 +17,8 @@ export async function listCommand() {
     if (!(await fileExists(path.join(issueDir, "issue.md")))) {
       continue;
     }
-    const { body } = await readIssue(issueDir);
-    const title = extractTitle(body) ?? folder;
+    const { body, frontMatter } = await readIssue(issueDir);
+    const title = frontMatter?.title ?? extractTitle(body) ?? folder;
     rows.push({ identifier: folder, title });
   }
 

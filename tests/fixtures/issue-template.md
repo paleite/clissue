@@ -1,5 +1,3 @@
-# Sample Title
-
 ## Problem
 
 ## Expected

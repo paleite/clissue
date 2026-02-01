@@ -44,7 +44,8 @@ export async function rebuildProjection(repoRoot, config) {
       continue;
     }
     const { frontMatter, body } = await readIssue(issueDir);
-    const title = extractTitle(body) ?? frontMatter.identifier;
+    const title =
+      frontMatter.title ?? extractTitle(body) ?? frontMatter.identifier;
     const info = insertIssue.run(
       frontMatter.id,
       frontMatter.identifier,

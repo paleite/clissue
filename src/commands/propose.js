@@ -187,6 +187,7 @@ export async function proposeCommand(options) {
   const labelIds = sortedLabels.map((label) => label.id);
   const frontMatter = createIssueFrontMatter({
     identifier,
+    title: proposal.title,
     teamKey: team.key,
     stateName: state.name,
     labelNames,
@@ -195,8 +196,8 @@ export async function proposeCommand(options) {
     stateId: state.id,
     labelIds,
     priority: proposal.priority,
-    createdAtIso: now,
-    updatedAtIso: now,
+    createdAt: now,
+    updatedAt: now,
   });
 
   const body = ensureIssueBodyTemplate({

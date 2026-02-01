@@ -46,6 +46,7 @@ export async function newCommand(options) {
   const now = nowIso();
   const frontMatter = createIssueFrontMatter({
     identifier,
+    title: options.title,
     teamKey: team.key,
     stateName: state.name,
     labelNames: [],
@@ -54,11 +55,11 @@ export async function newCommand(options) {
     stateId: state.id,
     labelIds: [],
     priority: 0,
-    createdAtIso: now,
-    updatedAtIso: now,
+    createdAt: now,
+    updatedAt: now,
   });
 
-  const body = ensureIssueBodyTemplate({ title: options.title });
+  const body = ensureIssueBodyTemplate({});
   await ensureIssueFolder(issueDir);
   await writeIssueFile(issueDir, frontMatter, body);
   await updateIdMap(repoRoot, config, identifier, frontMatter.id);

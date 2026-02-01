@@ -16,6 +16,7 @@ import { IDENTIFIER_REGEX } from "./identifiers.js";
 
 const FRONT_MATTER_KEY_ORDER = [
   "identifier",
+  "title",
   "teamKey",
   "stateName",
   "labelNames",
@@ -24,8 +25,8 @@ const FRONT_MATTER_KEY_ORDER = [
   "stateId",
   "labelIds",
   "priority",
-  "createdAtIso",
-  "updatedAtIso",
+  "createdAt",
+  "updatedAt",
 ];
 
 export async function readIssue(issueDir) {
@@ -37,6 +38,7 @@ export async function readIssue(issueDir) {
 
 export function createIssueFrontMatter({
   identifier,
+  title,
   teamKey,
   stateName,
   labelNames,
@@ -45,11 +47,12 @@ export function createIssueFrontMatter({
   stateId,
   labelIds,
   priority,
-  createdAtIso,
-  updatedAtIso,
+  createdAt,
+  updatedAt,
 }) {
   const frontMatter = {
     identifier,
+    title,
     teamKey,
     stateName,
     labelNames,
@@ -58,8 +61,8 @@ export function createIssueFrontMatter({
     stateId,
     labelIds,
     priority,
-    createdAtIso,
-    updatedAtIso,
+    createdAt,
+    updatedAt,
   };
   return orderedFrontMatter(frontMatter);
 }
@@ -121,16 +124,12 @@ export async function ensureIssueFolder(issueDir) {
   await ensureDir(issueDir);
 }
 
-export function ensureIssueBodyTemplate({
-  title,
-  descriptionMarkdown,
-  codePointers,
-}) {
+export function ensureIssueBodyTemplate({ descriptionMarkdown, codePointers }) {
   if (descriptionMarkdown && descriptionMarkdown.trim()) {
     return appendCodePointers(descriptionMarkdown, codePointers);
   }
   const pointersSection = formatCodePointers(codePointers);
-  return `# ${title}\n\n## Problem\n\n## Expected\n\n## Repro\n\n## Notes\n\n${pointersSection}`;
+  return `## Problem\n\n## Expected\n\n## Repro\n\n## Notes\n\n${pointersSection}`;
 }
 
 export function appendCodePointers(body, codePointers) {
@@ -171,7 +170,7 @@ function formatCodePointer(pointer) {
 }
 
 export function touchUpdatedAt(frontMatter) {
-  return { ...frontMatter, updatedAtIso: nowIso() };
+  return { ...frontMatter, updatedAt: nowIso() };
 }
 
 export function isScalarOrScalarArray(value) {

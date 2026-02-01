@@ -49,6 +49,7 @@ describe("lint", () => {
     await ensureDir(issueDir);
     const frontMatter = createIssueFrontMatter({
       identifier: "ALE-1",
+      title: "Test",
       teamKey: "ALE",
       stateName: "Todo",
       labelNames: ["ui", "bug"],
@@ -57,12 +58,12 @@ describe("lint", () => {
       stateId: "state-1",
       labelIds: ["label-2", "label-1"],
       priority: 0,
-      createdAtIso: "2026-02-01T00:00:00.000Z",
-      updatedAtIso: "2026-02-01T00:00:00.000Z",
+      createdAt: "2026-02-01T00:00:00.000Z",
+      updatedAt: "2026-02-01T00:00:00.000Z",
     });
     await writeText(
       path.join(issueDir, "issue.md"),
-      serializeFrontMatter(frontMatter, "# Test\n"),
+      serializeFrontMatter(frontMatter, "## Problem\n"),
     );
     await writeText(path.join(issueDir, "relations.yml"), "relations: []\n");
     await writeText(
@@ -92,6 +93,7 @@ describe("lint", () => {
     await ensureDir(issueDir);
     const frontMatter = createIssueFrontMatter({
       identifier: "ALE-1",
+      title: "Test",
       teamKey: "ALE",
       stateName: "Todo",
       labelNames: [],
@@ -100,12 +102,12 @@ describe("lint", () => {
       stateId: "state-1",
       labelIds: [],
       priority: 0,
-      createdAtIso: "2026-02-01T00:00:00.000Z",
-      updatedAtIso: "2026-02-01T00:00:00.000Z",
+      createdAt: "2026-02-01T00:00:00.000Z",
+      updatedAt: "2026-02-01T00:00:00.000Z",
     });
     await writeText(
       path.join(issueDir, "issue.md"),
-      serializeFrontMatter(frontMatter, "# Test\n"),
+      serializeFrontMatter(frontMatter, "## Problem\n"),
     );
     await writeText(path.join(issueDir, "relations.yml"), "relations: []\n");
     await writeText(

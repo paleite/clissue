@@ -195,6 +195,7 @@ function validateFrontMatter(frontMatter) {
   const errors = [];
   const requiredFields = [
     "identifier",
+    "title",
     "teamKey",
     "stateName",
     "labelNames",
@@ -203,8 +204,8 @@ function validateFrontMatter(frontMatter) {
     "stateId",
     "labelIds",
     "priority",
-    "createdAtIso",
-    "updatedAtIso",
+    "createdAt",
+    "updatedAt",
   ];
   for (const field of requiredFields) {
     if (frontMatter[field] === undefined) {

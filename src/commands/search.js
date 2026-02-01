@@ -38,8 +38,8 @@ async function fallbackSearch(repoRoot, config, query) {
     if (!(await fileExists(issuePath))) {
       continue;
     }
-    const { body } = await readIssue(issueDir);
-    const title = extractTitle(body) ?? folder;
+    const { body, frontMatter } = await readIssue(issueDir);
+    const title = frontMatter?.title ?? extractTitle(body) ?? folder;
     if (`${folder} ${title} ${body}`.toLowerCase().includes(lowered)) {
       matches.push({ identifier: folder, title });
     }

@@ -8,7 +8,7 @@ const fixturePath = path.join("tests", "fixtures", "issue-template.md");
 describe("issue template", () => {
   it("matches golden file", async () => {
     const expected = await fs.readFile(fixturePath, "utf8");
-    const body = ensureIssueBodyTemplate({ title: "Sample Title" });
+    const body = ensureIssueBodyTemplate({});
     expect(body.trimEnd()).toBe(expected.trimEnd());
   });
 });

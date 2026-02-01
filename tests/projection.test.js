@@ -34,6 +34,7 @@ describe("projection", () => {
     await ensureIssueFolder(issueDir);
     const frontMatter = createIssueFrontMatter({
       identifier: "ALE-1",
+      title: "Fix scroll",
       teamKey: "ALE",
       stateName: "Todo",
       labelNames: [],
@@ -42,13 +43,13 @@ describe("projection", () => {
       stateId: "state-1",
       labelIds: [],
       priority: 0,
-      createdAtIso: "2026-02-01T00:00:00.000Z",
-      updatedAtIso: "2026-02-01T00:00:00.000Z",
+      createdAt: "2026-02-01T00:00:00.000Z",
+      updatedAt: "2026-02-01T00:00:00.000Z",
     });
     await writeIssueFile(
       issueDir,
       frontMatter,
-      "# Fix scroll\n\nKnob scroll issue.\n",
+      "## Problem\n\nKnob scroll issue.\n",
     );
     await writeText(path.join(issueDir, "relations.yml"), "relations: []\n");
     await writeText(
