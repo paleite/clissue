@@ -2,6 +2,7 @@ import path from "path";
 import crypto from "crypto";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { readText, writeText, fileExists } from "../utils/fs.js";
+import fs from "fs/promises";
 
 export async function readRelations(issueDir) {
   const relationsPath = path.join(issueDir, "relations.yml");
@@ -15,6 +16,12 @@ export async function readRelations(issueDir) {
 
 export async function writeRelations(issueDir, relations) {
   const relationsPath = path.join(issueDir, "relations.yml");
+  if (!relations || relations.length === 0) {
+    if (await fileExists(relationsPath)) {
+      await fs.unlink(relationsPath);
+    }
+    return;
+  }
   const content = stringifyYaml({ relations });
   await writeText(relationsPath, content);
 }

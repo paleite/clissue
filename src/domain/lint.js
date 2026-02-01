@@ -8,6 +8,7 @@ import {
   touchUpdatedAt,
 } from "./issue.js";
 import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
+import fs from "fs/promises";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
 
@@ -154,13 +155,13 @@ export async function lintRepo(repoRoot, config, { fix }) {
       })),
     );
 
-    const attachmentDiagnostics = await validateAttachments(issueDir);
-    diagnostics.push(
-      ...attachmentDiagnostics.map((diag) => ({
-        ...diag,
-        filePath: path.join(issueDir, "attachments.yml"),
-      })),
-    );
+    if (fix) {
+      await removeEmptyYaml(path.join(issueDir, "relations.yml"), "relations");
+      await removeEmptyYaml(
+        path.join(issueDir, "attachments.yml"),
+        "attachments",
+      );
+    }
   }
 
   if (fix) {
@@ -168,6 +169,18 @@ export async function lintRepo(repoRoot, config, { fix }) {
   }
 
   return diagnostics;
+}
+
+async function removeEmptyYaml(filePath, key) {
+  if (!(await fileExists(filePath))) {
+    return;
+  }
+  const raw = await readText(filePath);
+  const parsed = parseYaml(raw) || {};
+  const value = parsed[key];
+  if (Array.isArray(value) && value.length === 0) {
+    await fs.unlink(filePath);
+  }
 }
 
 function validateFrontMatter(frontMatter) {
@@ -358,11 +371,6 @@ async function validateRelations(issueDir, issueFolder, issueIdMap) {
   const diagnostics = [];
   const relationsPath = path.join(issueDir, "relations.yml");
   if (!(await fileExists(relationsPath))) {
-    diagnostics.push({
-      level: "error",
-      field: "relations.yml",
-      message: "Missing relations.yml",
-    });
     return diagnostics;
   }
   const raw = await readText(relationsPath);
@@ -385,19 +393,6 @@ async function validateRelations(issueDir, issueFolder, issueIdMap) {
         message: `Unknown relatedIssueId: ${relation.relatedIssueId}`,
       });
     }
-  }
-  return diagnostics;
-}
-
-async function validateAttachments(issueDir) {
-  const diagnostics = [];
-  const attachmentsPath = path.join(issueDir, "attachments.yml");
-  if (!(await fileExists(attachmentsPath))) {
-    diagnostics.push({
-      level: "error",
-      field: "attachments.yml",
-      message: "Missing attachments.yml",
-    });
   }
   return diagnostics;
 }

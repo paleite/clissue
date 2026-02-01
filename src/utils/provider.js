@@ -54,6 +54,12 @@ export async function runProviderWithRepair({
     if (await fileExists(outputFilePath)) {
       rawOutput = await readText(outputFilePath);
     }
+    if (
+      (!rawOutput || rawOutput.trim().length === 0) &&
+      lastStdout.trim().length > 0
+    ) {
+      rawOutput = lastStdout;
+    }
 
     try {
       const payload = JSON.parse(rawOutput);
@@ -67,9 +73,20 @@ export async function runProviderWithRepair({
         return { payload, stdout: lastStdout, stderr: lastStderr };
       }
     } catch (error) {
-      lastError = error instanceof Error ? error.message : String(error);
+      const base = error instanceof Error ? error.message : String(error);
+      lastError = `${base}. stdout=${truncate(lastStdout)} stderr=${truncate(lastStderr)}`;
     }
   }
 
   return { reason: lastError, stdout: lastStdout, stderr: lastStderr };
+}
+
+function truncate(value, maxLength = 500) {
+  if (!value) {
+    return "";
+  }
+  if (value.length <= maxLength) {
+    return value;
+  }
+  return `${value.slice(0, maxLength)}...`;
 }

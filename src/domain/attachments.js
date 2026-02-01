@@ -2,6 +2,7 @@ import path from "path";
 import crypto from "crypto";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { readText, writeText, fileExists, copyFile } from "../utils/fs.js";
+import fs from "fs/promises";
 
 export async function readAttachments(issueDir) {
   const attachmentsPath = path.join(issueDir, "attachments.yml");
@@ -15,6 +16,12 @@ export async function readAttachments(issueDir) {
 
 export async function writeAttachments(issueDir, attachments) {
   const attachmentsPath = path.join(issueDir, "attachments.yml");
+  if (!attachments || attachments.length === 0) {
+    if (await fileExists(attachmentsPath)) {
+      await fs.unlink(attachmentsPath);
+    }
+    return;
+  }
   const content = stringifyYaml({ attachments });
   await writeText(attachmentsPath, content);
 }

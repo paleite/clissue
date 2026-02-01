@@ -2,12 +2,21 @@ import path from "path";
 import { fileExists, readText, writeText } from "./utils/fs.js";
 
 export const DEFAULT_CONFIG = {
-  providerCommandTemplate: "",
+  providerCommandTemplate:
+    'codex exec --color never --output-schema {{schemaFilePath}} --output-last-message {{outputFilePath}} "You are a code-aware issue refinement engine. You must output valid JSON only.\\nRead the content of the file at: {{inputFilePath}}\\nRead the JSON schema at: {{schemaFilePath}}\\nReturn ONLY a single JSON object matching the schema below. No markdown. No commentary.\\n\\nRules:\\n- Do not include extra keys.\\n- If uncertain, use reasonable defaults.\\n- Use empty strings/arrays when unknown.\\n\\n{{repairInstruction}}"',
   maximumProviderRetries: 2,
   confidenceThreshold: 0.75,
   dataDir: ".issue-as-code",
   registriesDir: "issues/registry",
   issuesDir: "issues",
+  proposalQualityProfile: "detailed",
+  proposalTemplateMarkdown:
+    "## Background\n\n[PLACEHOLDER FOR AGENTS: ADD BACKGROUND INFORMATION HERE]\n\n## Problem\n\n[PLACEHOLDER FOR AGENTS: STATE THE PROBLEM CLEARLY]\n\n## Scope\n\n[PLACEHOLDER FOR AGENTS: DEFINE IN-SCOPE CHANGES]\n\n## Non-goals\n\n[PLACEHOLDER FOR AGENTS: LIST OUT-OF-SCOPE ITEMS]\n\n## Plan\n\n[PLACEHOLDER FOR AGENTS: OUTLINE THE IMPLEMENTATION STEPS]\n\n## Acceptance criteria\n- [ ] [PLACEHOLDER FOR AGENTS: ADD PASS/FAIL CONDITIONS]\n\n## Definition of done\n- [ ] [PLACEHOLDER FOR AGENTS: ADD QUALITY CHECKLIST ITEMS]\n\n## Verification\n\n[PLACEHOLDER FOR AGENTS: DESCRIBE HOW TO VERIFY]\n\n## Risks / Rollback\n\n[PLACEHOLDER FOR AGENTS: NOTE RISKS AND ROLLBACK PLAN]\n\n## Code pointers\n",
+  minimumProposal: {
+    minimumDescriptionCharacters: 600,
+    minimumAcceptanceCriteriaCount: 3,
+    minimumDefinitionOfDoneCount: 3,
+  },
 };
 
 export async function loadConfig(repoRoot) {
@@ -17,7 +26,17 @@ export async function loadConfig(repoRoot) {
   }
   const raw = await readText(configPath);
   const parsed = JSON.parse(raw);
-  return { config: { ...DEFAULT_CONFIG, ...parsed }, configPath };
+  return {
+    config: {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+      minimumProposal: {
+        ...DEFAULT_CONFIG.minimumProposal,
+        ...(parsed.minimumProposal ?? {}),
+      },
+    },
+    configPath,
+  };
 }
 
 export async function writeDefaultConfig(repoRoot) {

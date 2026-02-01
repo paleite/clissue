@@ -119,14 +119,6 @@ export function ensureAttachmentsFileContent() {
 
 export async function ensureIssueFolder(issueDir) {
   await ensureDir(issueDir);
-  const relationsPath = path.join(issueDir, "relations.yml");
-  const attachmentsPath = path.join(issueDir, "attachments.yml");
-  if (!(await fileExists(relationsPath))) {
-    await writeText(relationsPath, ensureRelationsFileContent());
-  }
-  if (!(await fileExists(attachmentsPath))) {
-    await writeText(attachmentsPath, ensureAttachmentsFileContent());
-  }
 }
 
 export function ensureIssueBodyTemplate({
@@ -156,8 +148,26 @@ function formatCodePointers(codePointers) {
   if (!codePointers || codePointers.length === 0) {
     return "## Code pointers\n";
   }
-  const lines = codePointers.map((pointer) => `- ${pointer}`);
+  const lines = codePointers.map(
+    (pointer) => `- ${formatCodePointer(pointer)}`,
+  );
   return `## Code pointers\n\n${lines.join("\n")}\n`;
+}
+
+function formatCodePointer(pointer) {
+  if (typeof pointer === "string") {
+    return pointer;
+  }
+  const lineStart = pointer.lineStart ? pointer.lineStart : null;
+  const lineEnd = pointer.lineEnd ? pointer.lineEnd : null;
+  let range = "";
+  if (lineStart && lineEnd) {
+    range = `:${lineStart}-${lineEnd}`;
+  } else if (lineStart) {
+    range = `:${lineStart}`;
+  }
+  const note = pointer.note ? ` (${pointer.note})` : "";
+  return `${pointer.path}${range}${note}`;
 }
 
 export function touchUpdatedAt(frontMatter) {
