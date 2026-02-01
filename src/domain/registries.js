@@ -37,7 +37,11 @@ async function readIfExists(filePath) {
   return readText(filePath);
 }
 
-export async function ensureDefaultRegistries(repoRoot, config) {
+export async function ensureDefaultRegistries(
+  repoRoot,
+  config,
+  teamInput = null,
+) {
   const registryDir = path.join(repoRoot, config.registriesDir);
   await ensureDir(registryDir);
 
@@ -46,12 +50,17 @@ export async function ensureDefaultRegistries(repoRoot, config) {
   const labelsPath = path.join(registryDir, "issue-labels.yml");
 
   if (!(await fileExists(teamsPath))) {
+    if (!teamInput || !teamInput.name || !teamInput.key) {
+      throw new Error(
+        "Team name and key required to initialize teams registry.",
+      );
+    }
     const teamsDoc = stringifyYaml({
       teams: [
         {
           id: cryptoRandomId(),
-          key: "ALE",
-          name: "Alpha Team",
+          key: teamInput.key,
+          name: teamInput.name,
         },
       ],
     });
