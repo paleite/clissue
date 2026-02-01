@@ -18,6 +18,20 @@ async function setupRepo() {
     path.join(os.tmpdir(), "issue-as-code-proj-"),
   );
   await ensureDir(path.join(repoRoot, "issues"));
+  const registryDir = path.join(repoRoot, "issues/registry");
+  await ensureDir(registryDir);
+  await writeText(
+    path.join(registryDir, "teams.yml"),
+    "teams:\n  - id: team-1\n    key: ALE\n    name: Alpha\n",
+  );
+  await writeText(
+    path.join(registryDir, "workflow-states.yml"),
+    "states:\n  - id: state-1\n    teamId: team-1\n    name: Todo\n    type: unstarted\n    position: 1\n",
+  );
+  await writeText(
+    path.join(registryDir, "issue-labels.yml"),
+    "labels:\n  - id: label-1\n    name: bug\n",
+  );
   return repoRoot;
 }
 
