@@ -9,6 +9,7 @@ import { showCommand } from "./commands/show.js";
 import { searchCommand } from "./commands/search.js";
 import { attachCommand } from "./commands/attach.js";
 import { relationCommand } from "./commands/relation.js";
+import { rebuildCommand } from "./commands/rebuild.js";
 
 const program = new Command();
 
@@ -56,6 +57,11 @@ program
   .description("Search issues")
   .requiredOption("--query <query>", "Search query")
   .action(searchCommand);
+
+program
+  .command("rebuild")
+  .description("Rebuild the projection database")
+  .action(rebuildCommand);
 
 program
   .command("attach")

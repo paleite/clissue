@@ -14,13 +14,13 @@ export async function fileExists(filePath) {
   }
 }
 
-export async function readText(filePath) {
-  return fs.readFile(filePath, "utf8");
+export async function readText(filePath, encoding = "utf8") {
+  return fs.readFile(filePath, encoding);
 }
 
-export async function writeText(filePath, content) {
+export async function writeText(filePath, content, encoding = "utf8") {
   await ensureDir(path.dirname(filePath));
-  await fs.writeFile(filePath, content, "utf8");
+  await fs.writeFile(filePath, content, encoding ?? undefined);
 }
 
 export async function readDirNames(dirPath) {

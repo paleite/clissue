@@ -11,7 +11,7 @@ export async function searchCommand(options) {
 
   let results = [];
   if (await fileExists(dbPath)) {
-    results = searchProjection(repoRoot, config, options.query);
+    results = await searchProjection(repoRoot, config, options.query);
   } else {
     results = await fallbackSearch(repoRoot, config, options.query);
   }

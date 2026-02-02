@@ -1,10 +1,25 @@
 import path from "path";
-import Database from "better-sqlite3";
-import { readDirNames, fileExists, ensureDir } from "../utils/fs.js";
+import initSqlJs from "sql.js";
+import {
+  readDirNames,
+  fileExists,
+  ensureDir,
+  readText,
+  writeText,
+} from "../utils/fs.js";
 import { readIssue } from "./issue.js";
 import { loadRegistries } from "./registries.js";
 import { readAttachments } from "./attachments.js";
 import { readRelations } from "./relations.js";
+
+let sqlPromise = null;
+
+async function getSql() {
+  if (!sqlPromise) {
+    sqlPromise = initSqlJs();
+  }
+  return sqlPromise;
+}
 
 export function projectionPath(repoRoot, config) {
   return path.join(repoRoot, config.dataDir, "issue-as-code.sqlite");
@@ -13,8 +28,9 @@ export function projectionPath(repoRoot, config) {
 export async function rebuildProjection(repoRoot, config) {
   const dbPath = projectionPath(repoRoot, config);
   await ensureDir(path.dirname(dbPath));
-  const db = new Database(dbPath);
-  db.pragma("journal_mode = WAL");
+  const SQL = await getSql();
+  const db = new SQL.Database();
+
   db.exec(`
     DROP TABLE IF EXISTS issue_relations;
     DROP TABLE IF EXISTS attachments;
@@ -36,8 +52,7 @@ export async function rebuildProjection(repoRoot, config) {
       teamId TEXT NOT NULL,
       name TEXT NOT NULL,
       type TEXT NOT NULL,
-      position INTEGER NOT NULL,
-      FOREIGN KEY (teamId) REFERENCES teams(id) ON DELETE CASCADE
+      position INTEGER NOT NULL
     );
 
     CREATE TABLE labels (
@@ -55,17 +70,13 @@ export async function rebuildProjection(repoRoot, config) {
       stateId TEXT NOT NULL,
       priority INTEGER NOT NULL,
       createdAt TEXT NOT NULL,
-      updatedAt TEXT NOT NULL,
-      FOREIGN KEY (teamId) REFERENCES teams(id) ON DELETE CASCADE,
-      FOREIGN KEY (stateId) REFERENCES workflow_states(id) ON DELETE CASCADE
+      updatedAt TEXT NOT NULL
     );
 
     CREATE TABLE issue_labels (
       issueId TEXT NOT NULL,
       labelId TEXT NOT NULL,
-      PRIMARY KEY (issueId, labelId),
-      FOREIGN KEY (issueId) REFERENCES issues(id) ON DELETE CASCADE,
-      FOREIGN KEY (labelId) REFERENCES labels(id) ON DELETE CASCADE
+      PRIMARY KEY (issueId, labelId)
     );
 
     CREATE TABLE attachments (
@@ -78,21 +89,19 @@ export async function rebuildProjection(repoRoot, config) {
       createdAt TEXT NULL,
       updatedAt TEXT NULL,
       metadataJson TEXT NULL,
-      sourceJson TEXT NULL,
-      FOREIGN KEY (issueId) REFERENCES issues(id) ON DELETE CASCADE
+      sourceJson TEXT NULL
     );
 
     CREATE TABLE issue_relations (
       id TEXT PRIMARY KEY,
       issueId TEXT NOT NULL,
       relatedIssueId TEXT NOT NULL,
-      type TEXT NOT NULL,
-      FOREIGN KEY (issueId) REFERENCES issues(id) ON DELETE CASCADE
+      type TEXT NOT NULL
     );
 
-    CREATE VIRTUAL TABLE issues_fts USING fts5(identifier, title, description, content='issues', content_rowid='rowid');
   `);
 
+  const hasFts = tryCreateFts(db);
   const { teams, states, labels } = await loadRegistries(repoRoot, config);
   const insertTeam = db.prepare(
     "INSERT INTO teams (id, key, name) VALUES (?, ?, ?)",
@@ -115,24 +124,26 @@ export async function rebuildProjection(repoRoot, config) {
   const insertRelation = db.prepare(
     "INSERT INTO issue_relations (id, issueId, relatedIssueId, type) VALUES (?, ?, ?, ?)",
   );
-  const insertFts = db.prepare(
-    "INSERT INTO issues_fts(rowid, identifier, title, description) VALUES (?, ?, ?, ?)",
-  );
+  const insertFts = hasFts
+    ? db.prepare(
+        "INSERT INTO issues_fts(rowid, identifier, title, description) VALUES (?, ?, ?, ?)",
+      )
+    : null;
 
   for (const team of teams) {
-    insertTeam.run(team.id, team.key, team.name);
+    insertTeam.run([team.id, team.key, team.name]);
   }
   for (const state of states) {
-    insertState.run(
+    insertState.run([
       state.id,
       state.teamId,
       state.name,
       state.type,
       state.position ?? 0,
-    );
+    ]);
   }
   for (const label of labels) {
-    insertLabel.run(label.id, label.name, label.teamId ?? null);
+    insertLabel.run([label.id, label.name, label.teamId ?? null]);
   }
 
   const issuesDir = path.join(repoRoot, config.issuesDir);
@@ -148,7 +159,7 @@ export async function rebuildProjection(repoRoot, config) {
     const title =
       frontMatter.title ?? extractTitle(body) ?? frontMatter.identifier;
     const description = body ?? "";
-    const info = insertIssue.run(
+    insertIssue.run([
       frontMatter.id,
       frontMatter.identifier,
       title,
@@ -158,23 +169,22 @@ export async function rebuildProjection(repoRoot, config) {
       frontMatter.priority,
       frontMatter.createdAt,
       frontMatter.updatedAt,
-    );
-    insertFts.run(
-      info.lastInsertRowid,
-      frontMatter.identifier,
-      title,
-      description,
-    );
+    ]);
+
+    if (insertFts) {
+      const rowid = db.exec("SELECT last_insert_rowid() AS id")[0].values[0][0];
+      insertFts.run([rowid, frontMatter.identifier, title, description]);
+    }
 
     const labelIds = frontMatter.labelIds ?? [];
     for (const labelId of labelIds) {
-      insertIssueLabel.run(frontMatter.id, labelId);
+      insertIssueLabel.run([frontMatter.id, labelId]);
     }
 
     const { attachments } = await readAttachments(issueDir);
     for (const attachment of attachments) {
       const createdAt = attachment.createdAt || attachment.createdAtIso || null;
-      insertAttachment.run(
+      insertAttachment.run([
         attachment.id,
         frontMatter.id,
         attachment.type,
@@ -185,35 +195,63 @@ export async function rebuildProjection(repoRoot, config) {
         createdAt,
         attachment.metadata ? JSON.stringify(attachment.metadata) : null,
         attachment.source ? JSON.stringify(attachment.source) : null,
-      );
+      ]);
     }
 
     const { relations } = await readRelations(issueDir);
     for (const relation of relations) {
-      insertRelation.run(
+      insertRelation.run([
         relation.relationId,
         frontMatter.id,
         relation.relatedIssueId,
         relation.type,
-      );
+      ]);
     }
   }
+
+  const data = db.export();
+  await writeText(dbPath, Buffer.from(data), null);
   db.close();
   return dbPath;
 }
 
-export function searchProjection(repoRoot, config, query) {
+export async function searchProjection(repoRoot, config, query) {
   const dbPath = projectionPath(repoRoot, config);
-  const db = new Database(dbPath, { readonly: true });
-  const stmt = db.prepare(`
-    SELECT issues.identifier, issues.title
-    FROM issues_fts
-    JOIN issues ON issues_fts.rowid = issues.rowid
-    WHERE issues_fts MATCH ?
-    ORDER BY bm25(issues_fts)
-    LIMIT 50
-  `);
-  const results = stmt.all(query);
+  if (!(await fileExists(dbPath))) {
+    return [];
+  }
+  const SQL = await getSql();
+  const file = await readText(dbPath, null);
+  const data = Buffer.from(file);
+  const db = new SQL.Database(new Uint8Array(data));
+  const hasFts = hasFtsTable(db);
+  const stmt = hasFts
+    ? db.prepare(`
+        SELECT issues.identifier, issues.title
+        FROM issues_fts
+        JOIN issues ON issues_fts.rowid = issues.rowid
+        WHERE issues_fts MATCH ?
+        ORDER BY bm25(issues_fts)
+        LIMIT 50
+      `)
+    : db.prepare(`
+        SELECT identifier, title
+        FROM issues
+        WHERE identifier LIKE ? OR title LIKE ? OR description LIKE ?
+        LIMIT 50
+      `);
+  if (hasFts) {
+    stmt.bind([query]);
+  } else {
+    const like = `%${query}%`;
+    stmt.bind([like, like, like]);
+  }
+  const results = [];
+  while (stmt.step()) {
+    const row = stmt.getAsObject();
+    results.push({ identifier: row.identifier, title: row.title });
+  }
+  stmt.free();
   db.close();
   return results;
 }
@@ -221,4 +259,22 @@ export function searchProjection(repoRoot, config, query) {
 function extractTitle(body) {
   const match = body.match(/^#\s+(.+)$/m);
   return match ? match[1].trim() : null;
+}
+
+function tryCreateFts(db) {
+  try {
+    db.exec(
+      "CREATE VIRTUAL TABLE issues_fts USING fts5(identifier, title, description, content='issues', content_rowid='rowid');",
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasFtsTable(db) {
+  const res = db.exec(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name='issues_fts';",
+  );
+  return res.length > 0 && res[0].values.length > 0;
 }

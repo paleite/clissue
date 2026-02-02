@@ -12,17 +12,13 @@
     "lint:fix": "node src/cli.js lint --fix"
   },
   "dependencies": {
-    "better-sqlite3": "^11.7.0",
     "commander": "^12.1.0",
+    "sql.js": "^1.10.2",
     "yaml": "^2.5.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "vitest": "^2.1.1"
   },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "better-sqlite3"
-    ]
-  }
+  "pnpm": {}
 }
