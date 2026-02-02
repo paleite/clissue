@@ -13,6 +13,7 @@ const baseFrontMatter = {
   stateId: "state-1",
   labelIds: ["label-1"],
   priority: 0,
+  priorityName: "No priority",
   createdAt: "2026-02-01T00:00:00.000Z",
   updatedAt: "2026-02-01T00:00:00.000Z",
 };

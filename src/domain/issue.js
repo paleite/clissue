@@ -25,6 +25,7 @@ const FRONT_MATTER_KEY_ORDER = [
   "stateId",
   "labelIds",
   "priority",
+  "priorityName",
   "createdAt",
   "updatedAt",
 ];
@@ -47,6 +48,7 @@ export function createIssueFrontMatter({
   stateId,
   labelIds,
   priority,
+  priorityName,
   createdAt,
   updatedAt,
 }) {
@@ -61,6 +63,7 @@ export function createIssueFrontMatter({
     stateId,
     labelIds,
     priority,
+    priorityName,
     createdAt,
     updatedAt,
   };

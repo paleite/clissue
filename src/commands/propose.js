@@ -14,6 +14,7 @@ import {
   writeIssueFile,
 } from "../domain/issue.js";
 import { formatIdentifier } from "../domain/identifiers.js";
+import { getPriorityName } from "../domain/priority.js";
 import {
   nowIso,
   ensureDir,
@@ -196,6 +197,7 @@ export async function proposeCommand(options) {
     stateId: state.id,
     labelIds,
     priority: proposal.priority,
+    priorityName: getPriorityName(proposal.priority),
     createdAt: now,
     updatedAt: now,
   });
@@ -233,6 +235,7 @@ export async function proposeCommand(options) {
   await updateIdMap(repoRoot, config, identifier, frontMatter.id);
 
   console.log(`Created ${identifier}`);
+  console.log(`Stored at ${path.join(issueDir, "issue.md")}`);
 }
 
 function renderProposalPreview({

@@ -10,6 +10,9 @@ import { searchCommand } from "./commands/search.js";
 import { attachCommand } from "./commands/attach.js";
 import { relationCommand } from "./commands/relation.js";
 import { rebuildCommand } from "./commands/rebuild.js";
+import { stateCommand } from "./commands/state.js";
+import { labelsCommand } from "./commands/labels.js";
+import { priorityCommand } from "./commands/priority.js";
 
 const program = new Command();
 
@@ -85,5 +88,29 @@ program
   )
   .option("--remove", "Remove relation instead of adding")
   .action(relationCommand);
+
+program
+  .command("state")
+  .description("Update or list workflow states")
+  .option("--list", "List workflow states")
+  .option("--identifier <identifier>", "Issue identifier")
+  .option("--state <state>", "State name or id")
+  .action(stateCommand);
+
+program
+  .command("labels")
+  .description("Update or list labels")
+  .option("--list", "List labels")
+  .option("--identifier <identifier>", "Issue identifier")
+  .option("--labels <labels>", "Comma-separated label names or ids")
+  .action(labelsCommand);
+
+program
+  .command("priority")
+  .description("Update or list priorities")
+  .option("--list", "List priorities")
+  .option("--identifier <identifier>", "Issue identifier")
+  .option("--priority <priority>", "Priority value 0-4")
+  .action(priorityCommand);
 
 program.parse();

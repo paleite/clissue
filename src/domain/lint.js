@@ -11,6 +11,7 @@ import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
 import fs from "fs/promises";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
+import { getPriorityName } from "./priority.js";
 
 export async function lintRepo(repoRoot, config, { fix }) {
   const diagnostics = [];
@@ -204,6 +205,7 @@ function validateFrontMatter(frontMatter) {
     "stateId",
     "labelIds",
     "priority",
+    "priorityName",
     "createdAt",
     "updatedAt",
   ];
@@ -326,6 +328,15 @@ function validateRegistryReferences(frontMatter, registries) {
       });
     }
   }
+
+  const expectedPriorityName = getPriorityName(frontMatter.priority);
+  if (frontMatter.priorityName !== expectedPriorityName) {
+    diagnostics.push({
+      level: "error",
+      field: "priorityName",
+      message: `priorityName does not match priority (${expectedPriorityName})`,
+    });
+  }
   return diagnostics;
 }
 
@@ -393,6 +404,12 @@ function applyFixes(frontMatter, registries) {
   }
   if (frontMatter.labelIds?.join("::") !== sortedIds.join("::")) {
     frontMatter.labelIds = sortedIds;
+    changed = true;
+  }
+
+  const expectedPriorityName = getPriorityName(frontMatter.priority);
+  if (frontMatter.priorityName !== expectedPriorityName) {
+    frontMatter.priorityName = expectedPriorityName;
     changed = true;
   }
 

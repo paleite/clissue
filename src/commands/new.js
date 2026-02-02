@@ -10,6 +10,7 @@ import {
   writeIssueFile,
 } from "../domain/issue.js";
 import { formatIdentifier } from "../domain/identifiers.js";
+import { getPriorityName } from "../domain/priority.js";
 import {
   nowIso,
   writeText,
@@ -55,6 +56,7 @@ export async function newCommand(options) {
     stateId: state.id,
     labelIds: [],
     priority: 0,
+    priorityName: getPriorityName(0),
     createdAt: now,
     updatedAt: now,
   });
