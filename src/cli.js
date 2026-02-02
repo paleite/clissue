@@ -13,6 +13,7 @@ import { rebuildCommand } from "./commands/rebuild.js";
 import { stateCommand } from "./commands/state.js";
 import { labelsCommand } from "./commands/labels.js";
 import { priorityCommand } from "./commands/priority.js";
+import { instructionsCommand } from "./commands/instructions.js";
 
 const program = new Command();
 
@@ -112,5 +113,11 @@ program
   .option("--identifier <identifier>", "Issue identifier")
   .option("--priority <priority>", "Priority value 0-4")
   .action(priorityCommand);
+
+program
+  .command("instructions")
+  .description("Show LLM instructions (summary by default)")
+  .option("--full", "Show full instructions")
+  .action(instructionsCommand);
 
 program.parse();
