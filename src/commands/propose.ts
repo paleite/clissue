@@ -352,7 +352,11 @@ function mergeSections(base: $TSFixMe, override: $TSFixMe) {
     if (currentTitle) {
       sections.set(currentTitle, override.slice(lastIndex, match.index).trim());
     }
-    currentTitle = match[1].trim();
+    const title = match[1];
+    if (!title) {
+      continue;
+    }
+    currentTitle = title.trim();
     lastIndex = match.index + match[0].length;
   }
   if (currentTitle) {

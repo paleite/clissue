@@ -75,6 +75,7 @@ describe("projection", () => {
 
     await rebuildProjection(repoRoot, config);
     const results = await searchProjection(repoRoot, config, "scroll");
-    expect(results[0].identifier).toBe("ALE-1");
+    expect(results[0]).toBeDefined();
+    expect(results[0]?.identifier).toBe("ALE-1");
   });
 });

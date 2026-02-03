@@ -9,12 +9,12 @@
   "scripts": {
     "test": "vitest run",
     "lint": "node src/cli.js lint",
-    "lint:fix": "node src/cli.js lint --fix"
+    "lint:fix": "node src/cli.js lint --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.0",
-    "@types/node": "^22",
     "commander": "^12.1.0",
     "prettier": "^3.8.1",
     "sql.js": "^1.10.2",
@@ -24,6 +24,7 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@types/node": "^22",
     "vitest": "^2.1.1"
   },
   "pnpm": {}
