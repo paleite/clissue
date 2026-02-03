@@ -1,12 +1,14 @@
-import path from "node:path";
 import fs from "node:fs/promises";
+import path from "node:path";
+
 import initSqlJs from "sql.js";
-import { readDirNames, fileExists, ensureDir } from "../utils/fs.js";
+
+import type { Config } from "../config.js";
+import { ensureDir, fileExists, readDirNames } from "../utils/fs.js";
+import { readAttachments } from "./attachments.js";
 import { readIssue } from "./issue.js";
 import { loadRegistries } from "./registries.js";
-import { readAttachments } from "./attachments.js";
 import { readRelations } from "./relations.js";
-import type { Config } from "../config.js";
 
 type ProjectionConfig = Pick<Config, "dataDir" | "issuesDir" | "registriesDir">;
 type SqlJsStatic = Awaited<ReturnType<typeof initSqlJs>>;
@@ -29,9 +31,8 @@ type SearchResult = { identifier: string; title: string };
 let sqlPromise: Promise<SqlJsStatic> | null = null;
 
 async function getSql(): Promise<SqlJsStatic> {
-  if (!sqlPromise) {
-    sqlPromise = initSqlJs();
-  }
+  sqlPromise ??= initSqlJs();
+
   return sqlPromise;
 }
 
@@ -156,7 +157,7 @@ export async function rebuildProjection(
       state.teamId,
       state.name,
       state.type,
-      state.position ?? 0,
+      state.position,
     ]);
   }
   for (const label of labels) {
@@ -173,11 +174,15 @@ export async function rebuildProjection(
       continue;
     }
     const { frontMatter, body } = await readIssue(issueDir);
+    const identifierValue =
+      typeof frontMatter.identifier === "string"
+        ? frontMatter.identifier
+        : folder;
     const title =
       (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
       extractTitle(body) ??
-      String(frontMatter.identifier ?? folder);
-    const description = body ?? "";
+      identifierValue;
+    const description = body;
     insertIssue.run([
       frontMatter.id,
       frontMatter.identifier,
@@ -192,7 +197,14 @@ export async function rebuildProjection(
 
     if (insertFts) {
       const rowidResult = db.exec("SELECT last_insert_rowid() AS id");
-      const rowid = rowidResult[0]?.values?.[0]?.[0];
+      const firstRow = rowidResult[0];
+      let rowid: unknown = undefined;
+      if (firstRow && firstRow.values.length > 0) {
+        const firstValues = firstRow.values[0];
+        if (firstValues && firstValues.length > 0) {
+          rowid = firstValues[0];
+        }
+      }
       if (rowid !== undefined) {
         insertFts.run([rowid, frontMatter.identifier, title, description]);
       }
@@ -207,11 +219,10 @@ export async function rebuildProjection(
 
     const { attachments } = await readAttachments(issueDir);
     for (const attachment of attachments) {
-      const createdAt = attachment.createdAt || attachment.createdAtIso || null;
+      const createdAt = attachment.createdAt ?? attachment.createdAtIso;
       const attachmentTitle =
         attachment.title ??
-        (attachment.type === "file" ? attachment.fileName : attachment.url) ??
-        null;
+        (attachment.type === "file" ? attachment.fileName : attachment.url);
       const attachmentUrl =
         attachment.type === "url" ? attachment.url : (attachment.url ?? null);
       const attachmentFilePath =
@@ -244,6 +255,7 @@ export async function rebuildProjection(
   const data = db.export();
   await fs.writeFile(dbPath, Buffer.from(data));
   db.close();
+
   return dbPath;
 }
 
@@ -284,18 +296,22 @@ export async function searchProjection(
   const results: SearchResult[] = [];
   while (stmt.step()) {
     const row = stmt.getAsObject();
+    const identifier = typeof row.identifier === "string" ? row.identifier : "";
+    const title = typeof row.title === "string" ? row.title : "";
     results.push({
-      identifier: String(row.identifier ?? ""),
-      title: String(row.title ?? ""),
+      identifier,
+      title,
     });
   }
   stmt.free();
   db.close();
+
   return results;
 }
 
 function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
+
   return match?.[1]?.trim() ?? null;
 }
 
@@ -304,6 +320,7 @@ function tryCreateFts(db: SqlDatabase) {
     db.exec(
       "CREATE VIRTUAL TABLE issues_fts USING fts5(identifier, title, description, content='issues', content_rowid='rowid');",
     );
+
     return true;
   } catch {
     return false;
@@ -314,5 +331,8 @@ function hasFtsTable(db: SqlDatabase) {
   const res = db.exec(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='issues_fts';",
   );
-  return res.length > 0 && (res[0]?.values?.length ?? 0) > 0;
+
+  const first = res[0];
+
+  return Boolean(first && first.values.length > 0);
 }

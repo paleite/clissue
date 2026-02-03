@@ -14,6 +14,7 @@ export async function lintCommand(options: LintOptions) {
 
   if (diagnostics.length === 0) {
     console.log("No issues found.");
+
     return;
   }
 

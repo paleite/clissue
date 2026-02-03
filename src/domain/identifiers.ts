@@ -10,6 +10,7 @@ export function parseIdentifier(
   if (!teamKey || !numberPart) {
     return null;
   }
+
   return { teamKey, number: Number(numberPart) };
 }
 

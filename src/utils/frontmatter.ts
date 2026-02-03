@@ -3,7 +3,7 @@ import { parseYaml, stringifyYaml } from "./yaml.js";
 const FRONT_MATTER_BOUNDARY = "---";
 
 export function parseFrontMatter(markdown: string): {
-  frontMatter: unknown | null;
+  frontMatter: unknown;
   body: string;
   rawYaml: string | null;
 } {
@@ -20,6 +20,7 @@ export function parseFrontMatter(markdown: string): {
   }
   const frontMatter = parseYaml(yamlBlock);
   const body = parts.slice(2).join("---").replace(/^\n/, "");
+
   return { frontMatter, body, rawYaml: yamlBlock };
 }
 
@@ -29,6 +30,7 @@ export function serializeFrontMatter(
 ): string {
   const yamlText = stringifyYaml(frontMatter);
   const normalizedBody = body.endsWith("\n") ? body : `${body}\n`;
+
   return `${FRONT_MATTER_BOUNDARY}\n${yamlText}${FRONT_MATTER_BOUNDARY}\n\n${normalizedBody}`;
 }
 
@@ -47,5 +49,6 @@ function containsYamlComment(yamlBlock: string) {
       }
     }
   }
+
   return false;
 }

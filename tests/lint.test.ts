@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
 import fs from "node:fs/promises";
-import path from "node:path";
 import os from "node:os";
-import { lintRepo } from "../src/domain/lint.js";
-import { writeText, ensureDir } from "../src/utils/fs.js";
-import { serializeFrontMatter } from "../src/utils/frontmatter.js";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
 import { createIssueFrontMatter } from "../src/domain/issue.js";
+import { lintRepo } from "../src/domain/lint.js";
+import { serializeFrontMatter } from "../src/utils/frontmatter.js";
+import { ensureDir, writeText } from "../src/utils/fs.js";
 
 async function setupRepo() {
   const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "issue-as-code-"));

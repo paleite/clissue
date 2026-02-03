@@ -1,4 +1,5 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
 import { readText } from "../utils/fs.js";
 

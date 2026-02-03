@@ -1,10 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
+
 import { z } from "zod";
-import { loadConfig, type Config } from "../config.js";
-import { loadRegistries } from "../domain/registries.js";
-import { runProviderWithRepair } from "../utils/provider.js";
+
+import { type Config, loadConfig } from "../config.js";
+import { formatIdentifier } from "../domain/identifiers.js";
 import {
   createIssueFrontMatter,
   ensureIssueBodyTemplate,
@@ -13,15 +14,16 @@ import {
   nextIssueNumber,
   writeIssueFile,
 } from "../domain/issue.js";
-import { formatIdentifier } from "../domain/identifiers.js";
 import { getPriorityName } from "../domain/priority.js";
+import { loadRegistries } from "../domain/registries.js";
 import {
-  nowIso,
   ensureDir,
-  writeText,
   fileExists,
+  nowIso,
   readText,
+  writeText,
 } from "../utils/fs.js";
+import { runProviderWithRepair } from "../utils/provider.js";
 
 const proposeSchema = z.object({
   title: z.string().min(10),
@@ -73,7 +75,8 @@ type ProposalPreviewInput = {
 type ValidationResult = { ok: true } | { ok: false; error: string };
 
 function buildProposalSchemaJson(config: Config) {
-  const minimum = config.minimumProposal || {};
+  const minimum = config.minimumProposal;
+
   return {
     type: "object",
     additionalProperties: false,
@@ -247,6 +250,7 @@ export async function proposeCommand(options: ProposeOptions) {
     options.accept ?? (await promptAccept(identifier, proposal.title));
   if (!shouldAccept) {
     console.log("Proposal discarded.");
+
     return;
   }
 
@@ -283,7 +287,7 @@ function renderProposalPreview({
 }
 
 function enforceMinimums(config: Config, proposal: ProposePayload) {
-  const minimum = config.minimumProposal || {};
+  const minimum = config.minimumProposal;
   if (
     minimum.minimumDescriptionCharacters &&
     proposal.descriptionMarkdown.length < minimum.minimumDescriptionCharacters
@@ -353,6 +357,7 @@ function buildDescriptionMarkdown(config: Config, proposal: ProposePayload) {
   if (!/##\\s+Definition of done/i.test(result)) {
     result = `${result.trimEnd()}\n\n## Definition of done\n${definition}\n`;
   }
+
   return result.trimEnd();
 }
 
@@ -391,6 +396,7 @@ function validateProposalPayload(
       };
     }
   }
+
   return { ok: true };
 }
 
@@ -402,6 +408,7 @@ function findEmptySections(markdown: string, headings: string[]): string[] {
       missing.push(heading);
     }
   }
+
   return missing;
 }
 
@@ -414,6 +421,7 @@ function extractSection(markdown: string, heading: string): string {
   if (!match) {
     return "";
   }
+
   return match?.[1]?.trim() ?? "";
 }
 
@@ -429,6 +437,7 @@ function templateHasPlaceholders(template?: string | null): boolean {
   if (!template) {
     return false;
   }
+
   return /\[PLACEHOLDER FOR AGENTS:/i.test(template);
 }
 
@@ -443,9 +452,10 @@ async function resolveInput(options: ProposeOptions): Promise<string> {
     return "";
   }
   const chunks: Uint8Array[] = [];
-  for await (const chunk of process.stdin) {
+  for await (const chunk of process.stdin as AsyncIterable<Uint8Array>) {
     chunks.push(chunk);
   }
+
   return Buffer.concat(chunks).toString("utf8");
 }
 
@@ -461,6 +471,7 @@ async function promptAccept(
     rl.question(`Accept proposal ${identifier} (${title})? [y/N] `, resolve);
   });
   rl.close();
+
   return String(answer).trim().toLowerCase() === "y";
 }
 
@@ -474,7 +485,11 @@ async function updateIdMap(
   await ensureDir(path.dirname(idMapPath));
   let current: Record<string, string> = {};
   if (await fileExists(idMapPath)) {
-    current = JSON.parse(await readText(idMapPath));
+    const parsed = JSON.parse(await readText(idMapPath)) as Record<
+      string,
+      string
+    >;
+    current = parsed;
   }
   current[identifier] = issueId;
   await writeText(idMapPath, `${JSON.stringify(current, null, 2)}\n`);

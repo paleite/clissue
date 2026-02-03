@@ -1,15 +1,16 @@
-import path from "node:path";
 import crypto from "node:crypto";
+import path from "node:path";
+
 import {
   parseFrontMatter,
   serializeFrontMatter,
 } from "../utils/frontmatter.js";
 import {
+  ensureDir,
+  nowIso,
+  readDirNames,
   readText,
   writeText,
-  ensureDir,
-  readDirNames,
-  nowIso,
 } from "../utils/fs.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
 
@@ -65,6 +66,7 @@ export async function readIssue(issueDir: string): Promise<{
   const issuePath = path.join(issueDir, "issue.md");
   const raw = await readText(issuePath);
   const { frontMatter, body, rawYaml } = parseFrontMatter(raw);
+
   return {
     issuePath,
     frontMatter: (frontMatter ?? {}) as IssueFrontMatter,
@@ -91,6 +93,7 @@ export function orderedFrontMatter(frontMatter: IssueFrontMatter) {
       ordered[key] = frontMatter[key];
     }
   }
+
   return ordered;
 }
 
@@ -128,6 +131,7 @@ export async function nextIssueNumber(
       max = parsed;
     }
   }
+
   return max + 1;
 }
 
@@ -154,6 +158,7 @@ export function ensureIssueBodyTemplate({
     return appendCodePointers(descriptionMarkdown, codePointers);
   }
   const pointersSection = formatCodePointers(codePointers);
+
   return `## Problem\n\n## Expected\n\n## Repro\n\n## Notes\n\n${pointersSection}`;
 }
 
@@ -168,6 +173,7 @@ export function appendCodePointers(
   if (body.includes("## Code pointers")) {
     return `${body}\n\n${pointersSection}`;
   }
+
   return `${body}\n\n${pointersSection}`;
 }
 
@@ -178,6 +184,7 @@ function formatCodePointers(codePointers?: CodePointer[]): string {
   const lines = codePointers.map(
     (pointer) => `- ${formatCodePointer(pointer)}`,
   );
+
   return `## Code pointers\n\n${lines.join("\n")}\n`;
 }
 
@@ -185,8 +192,8 @@ function formatCodePointer(pointer: CodePointer): string {
   if (typeof pointer === "string") {
     return pointer;
   }
-  const lineStart = pointer.lineStart ? pointer.lineStart : null;
-  const lineEnd = pointer.lineEnd ? pointer.lineEnd : null;
+  const lineStart = pointer.lineStart ?? null;
+  const lineEnd = pointer.lineEnd ?? null;
   let range = "";
   if (lineStart && lineEnd) {
     range = `:${lineStart}-${lineEnd}`;
@@ -194,6 +201,7 @@ function formatCodePointer(pointer: CodePointer): string {
     range = `:${lineStart}`;
   }
   const note = pointer.note ? ` (${pointer.note})` : "";
+
   return `${pointer.path}${range}${note}`;
 }
 
@@ -216,6 +224,7 @@ export function isScalarOrScalarArray(value: unknown): boolean {
         item === null,
     );
   }
+
   return (
     typeof value === "string" ||
     typeof value === "number" ||

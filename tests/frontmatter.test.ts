@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { createIssueFrontMatter } from "../src/domain/issue.js";
 import { serializeFrontMatter } from "../src/utils/frontmatter.js";
 

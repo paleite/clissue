@@ -1,7 +1,9 @@
 import path from "node:path";
 import readline from "node:readline";
+
 import { z } from "zod";
-import { writeDefaultConfig, loadConfig } from "../config.js";
+
+import { loadConfig, writeDefaultConfig } from "../config.js";
 import {
   ensureDefaultRegistries,
   type TeamInput,
@@ -42,6 +44,7 @@ async function resolveTeamInfo(options: InitOptions): Promise<TeamInput> {
   if (nameInput && keyInput) {
     return validateTeamInfo(nameInput, keyInput);
   }
+
   return promptTeamInfo({
     name: nameInput || null,
     key: keyInput || null,
@@ -55,7 +58,7 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
   });
   const ask = (question: string) =>
     new Promise((resolve) => rl.question(question, resolve));
-  let name = seed?.name ? String(seed.name).trim() : "";
+  let name = seed.name ? String(seed.name).trim() : "";
   if (!name) {
     name = String(await ask("Team name: ")).trim();
   }
@@ -71,7 +74,7 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
       .slice(0, 3)
       .toUpperCase() || "A";
   let key =
-    seed?.key && String(seed.key).trim()
+    seed.key && String(seed.key).trim()
       ? String(seed.key).trim().toUpperCase()
       : "";
   if (!key) {
@@ -80,6 +83,7 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
     key = (answer || suggested).toUpperCase();
   }
   rl.close();
+
   return validateTeamInfo(name, key);
 }
 
@@ -97,5 +101,6 @@ function validateTeamInfo(name: string, key: string): TeamInput {
   if (!parsedKey.success) {
     throw new Error(parsedKey.error.message);
   }
+
   return { name, key };
 }

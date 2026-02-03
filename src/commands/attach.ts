@@ -1,12 +1,13 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
-import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 import {
-  readAttachments,
-  writeAttachments,
   addFileAttachment,
   addUrlAttachment,
+  readAttachments,
+  writeAttachments,
 } from "../domain/attachments.js";
+import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import { nowIso } from "../utils/fs.js";
 
 type AttachOptions = {

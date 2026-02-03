@@ -1,10 +1,11 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
-import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
+import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import {
+  buildRelation,
   readRelations,
   writeRelations,
-  buildRelation,
 } from "../domain/relations.js";
 
 type RelationOptions = {

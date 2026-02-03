@@ -64,6 +64,6 @@ description: Issue-as-Code CLI reference and operational guidance. Use when work
   - List or update priority.
 `;
 
-export async function skillCommand() {
+export function skillCommand() {
   console.log(INSTRUCTIONS_TEXT.trimEnd());
 }

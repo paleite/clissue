@@ -1,7 +1,7 @@
 import YAML from "yaml";
 
-export function parseYaml<T = unknown>(text: string): T {
-  return YAML.parse(text) as T;
+export function parseYaml<T = unknown>(text: string): T | null {
+  return YAML.parse(text) as T | null;
 }
 
 export function stringifyYaml(value: unknown): string {
@@ -13,5 +13,6 @@ export function stringifyYaml(value: unknown): string {
   doc.indent = 2;
   doc.lineWidth = 0;
   doc.keepSourceTokens = false;
+
   return doc.toString();
 }

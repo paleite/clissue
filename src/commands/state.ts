@@ -1,11 +1,12 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
+import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import {
   loadRegistries,
   type Registries,
   type StateRegistryEntry,
 } from "../domain/registries.js";
-import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 
 type StateOptions = {
   list?: boolean;
@@ -20,6 +21,7 @@ export async function stateCommand(options: StateOptions) {
 
   if (options.list) {
     listStates(registries);
+
     return;
   }
 
@@ -50,9 +52,7 @@ export async function stateCommand(options: StateOptions) {
 }
 
 function listStates(registries: Registries) {
-  const sorted = [...registries.states].sort(
-    (a, b) => (a.position ?? 0) - (b.position ?? 0),
-  );
+  const sorted = [...registries.states].sort((a, b) => a.position - b.position);
   for (const state of sorted) {
     console.log(`${state.name} (${state.type}) [${state.id}]`);
   }
@@ -67,9 +67,10 @@ function findState(
   const candidates = registries.states.filter(
     (state) => state.teamId === teamId,
   );
+
   return (
-    candidates.find((state) => state.id === input) ||
-    candidates.find((state) => state.name.toLowerCase() === normalized) ||
+    candidates.find((state) => state.id === input) ??
+    candidates.find((state) => state.name.toLowerCase() === normalized) ??
     null
   );
 }

@@ -1,21 +1,22 @@
-import path from "node:path";
-import { loadRegistries, type Registries } from "./registries.js";
-import {
-  readIssue,
-  orderedFrontMatter,
-  writeIssueFile,
-  isScalarOrScalarArray,
-  touchUpdatedAt,
-  type IssueFrontMatter,
-} from "./issue.js";
-import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
 import fs from "node:fs/promises";
-import { parseYaml, stringifyYaml } from "../utils/yaml.js";
-import { IDENTIFIER_REGEX } from "./identifiers.js";
-import { getPriorityName } from "./priority.js";
+import path from "node:path";
+
 import type { Config } from "../config.js";
-import type { IssueRelation } from "./relations.js";
+import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
+import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import type { Attachment } from "./attachments.js";
+import { IDENTIFIER_REGEX } from "./identifiers.js";
+import {
+  isScalarOrScalarArray,
+  type IssueFrontMatter,
+  orderedFrontMatter,
+  readIssue,
+  touchUpdatedAt,
+  writeIssueFile,
+} from "./issue.js";
+import { getPriorityName } from "./priority.js";
+import { loadRegistries, type Registries } from "./registries.js";
+import type { IssueRelation } from "./relations.js";
 
 type DiagnosticLevel = "error" | "warning";
 
@@ -82,6 +83,7 @@ function getStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
   }
+
   return value.filter((item): item is string => typeof item === "string");
 }
 
@@ -102,7 +104,7 @@ async function buildIssueIdMap(
     }
     try {
       const { frontMatter } = await readIssue(issueDir);
-      const id = getString(frontMatter?.id);
+      const id = getString(frontMatter.id);
       if (id) {
         issueIdMap.set(id, issueFolder);
       }
@@ -110,15 +112,17 @@ async function buildIssueIdMap(
       // Ignore parse errors here; diagnostics will be reported in main loop.
     }
   }
+
   return issueIdMap;
 }
 
 async function loadIdMap(repoRoot: string, config: LintConfig) {
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   const priorIdMap: Record<string, string> = (await fileExists(idMapPath))
-    ? JSON.parse(await readText(idMapPath))
+    ? (JSON.parse(await readText(idMapPath)) as Record<string, string>)
     : {};
   const updatedIdMap: Record<string, string> = { ...priorIdMap };
+
   return { idMapPath, priorIdMap, updatedIdMap };
 }
 
@@ -150,6 +154,7 @@ async function lintIssueFolder({
       filePath: issueDir,
       field: "folder",
     });
+
     return diagnostics;
   }
 
@@ -160,17 +165,19 @@ async function lintIssueFolder({
       filePath: issuePath,
       field: "issue.md",
     });
+
     return diagnostics;
   }
 
   const { frontMatter, body, rawYaml } = await readIssue(issueDir);
-  if (!frontMatter) {
+  if (!rawYaml) {
     diagnostics.push({
       level: "error",
       message: "Missing YAML front-matter",
       filePath: issuePath,
       field: "frontMatter",
     });
+
     return diagnostics;
   }
 
@@ -281,7 +288,7 @@ async function removeEmptyYaml(filePath: string, key: string): Promise<void> {
     return;
   }
   const raw = await readText(filePath);
-  const parsed = parseYaml<Record<string, unknown>>(raw) || {};
+  const parsed = parseYaml<Record<string, unknown>>(raw) ?? {};
   const value = parsed[key];
   if (Array.isArray(value) && value.length === 0) {
     await fs.unlink(filePath);
@@ -325,6 +332,7 @@ function validateFrontMatter(frontMatter: IssueFrontMatter) {
       });
     }
   }
+
   return errors;
 }
 
@@ -346,6 +354,7 @@ function validateFrontMatterFormatting(
       message: "Front-matter is not deterministically formatted",
     });
   }
+
   return diagnostics;
 }
 
@@ -362,6 +371,7 @@ function validateRegistryReferences(
     ...diagnosticsForLabels(frontMatter, registries),
     ...diagnosticsForPriority(frontMatter),
   );
+
   return diagnostics;
 }
 
@@ -388,11 +398,12 @@ function diagnosticsForTeam(
 ): DiagnosticBase[] {
   if (!team) {
     const available = registries.teams.map((item) => item.id).join(", ");
+
     return [
       {
         level: "error",
         field: "teamId",
-        message: `Unknown teamId: ${getString(frontMatter.teamId)}. Available: ${available || "none"}`,
+        message: `Unknown teamId: ${getString(frontMatter.teamId)}. Available: ${available.length > 0 ? available : "none"}`,
       },
     ];
   }
@@ -405,6 +416,7 @@ function diagnosticsForTeam(
       },
     ];
   }
+
   return [];
 }
 
@@ -416,11 +428,12 @@ function diagnosticsForState(
 ): DiagnosticBase[] {
   if (!state) {
     const available = registries.states.map((item) => item.id).join(", ");
+
     return [
       {
         level: "error",
         field: "stateId",
-        message: `Unknown stateId: ${getString(frontMatter.stateId)}. Available: ${available || "none"}`,
+        message: `Unknown stateId: ${getString(frontMatter.stateId)}. Available: ${available.length > 0 ? available : "none"}`,
       },
     ];
   }
@@ -468,6 +481,7 @@ function diagnosticsForState(
       },
     ];
   }
+
   return [];
 }
 
@@ -484,10 +498,11 @@ function diagnosticsForLabels(
       diagnostics.push({
         level: "error",
         field: "labelIds",
-        message: `Unknown labelId: ${labelId}. Available: ${available || "none"}`,
+        message: `Unknown labelId: ${labelId}. Available: ${available.length > 0 ? available : "none"}`,
       });
     }
   }
+
   return diagnostics;
 }
 
@@ -505,6 +520,7 @@ function diagnosticsForPriority(
       },
     ];
   }
+
   return [];
 }
 
@@ -543,6 +559,7 @@ function validateLabelOrdering(
       message: "labelNames must be present",
     });
   }
+
   return diagnostics;
 }
 
@@ -569,7 +586,7 @@ function applyFixes(frontMatter: IssueFrontMatter, registries: RegistryLists) {
   );
   const labels = labelIds.map((id) => ({
     id,
-    name: labelMap.get(id) || "",
+    name: labelMap.get(id) ?? "",
   }));
   const sorted = labels.slice().sort((a, b) => a.name.localeCompare(b.name));
   const sortedIds = sorted.map((label) => label.id);
@@ -607,10 +624,7 @@ async function validateRelations(
     return diagnostics;
   }
   const raw = await readText(relationsPath);
-  const parsed =
-    (parseYaml<{ relations?: IssueRelation[] }>(raw) as {
-      relations?: IssueRelation[];
-    }) || {};
+  const parsed = parseYaml<{ relations?: IssueRelation[] }>(raw) ?? {};
   const relations = parsed.relations ?? [];
   if (relations.length === 0) {
     diagnostics.push({
@@ -618,6 +632,7 @@ async function validateRelations(
       field: "relations.yml",
       message: "relations.yml is empty and can be removed",
     });
+
     return diagnostics;
   }
   for (const relation of relations) {
@@ -638,6 +653,7 @@ async function validateRelations(
       });
     }
   }
+
   return diagnostics;
 }
 
@@ -650,10 +666,7 @@ async function validateAttachments(
     return diagnostics;
   }
   const raw = await readText(attachmentsPath);
-  const parsed =
-    (parseYaml<{ attachments?: Attachment[] }>(raw) as {
-      attachments?: Attachment[];
-    }) || {};
+  const parsed = parseYaml<{ attachments?: Attachment[] }>(raw) ?? {};
   const attachments = parsed.attachments ?? [];
   if (attachments.length === 0) {
     diagnostics.push({
@@ -662,5 +675,6 @@ async function validateAttachments(
       message: "attachments.yml is empty and can be removed",
     });
   }
+
   return diagnostics;
 }

@@ -1,11 +1,12 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
+import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import {
+  type LabelRegistryEntry,
   loadRegistries,
   type Registries,
-  type LabelRegistryEntry,
 } from "../domain/registries.js";
-import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 
 type LabelsOptions = {
   list?: boolean;
@@ -20,6 +21,7 @@ export async function labelsCommand(options: LabelsOptions) {
 
   if (options.list) {
     listLabels(registries);
+
     return;
   }
 
@@ -72,11 +74,12 @@ function findLabel(
   input: string,
 ): LabelRegistryEntry | null {
   const normalized = input.toLowerCase();
+
   return (
-    registries.labels.find((label) => label.id === input) ||
+    registries.labels.find((label) => label.id === input) ??
     registries.labels.find(
       (label) => label.name.toLowerCase() === normalized,
-    ) ||
+    ) ??
     null
   );
 }

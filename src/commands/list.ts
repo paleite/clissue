@@ -1,7 +1,8 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
-import { readDirNames, fileExists } from "../utils/fs.js";
 import { readIssue } from "../domain/issue.js";
+import { fileExists, readDirNames } from "../utils/fs.js";
 
 export async function listCommand() {
   const repoRoot = process.cwd();
@@ -33,5 +34,6 @@ export async function listCommand() {
 
 function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
+
   return match?.[1]?.trim() ?? null;
 }

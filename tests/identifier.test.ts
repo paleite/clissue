@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+
 import {
-  parseIdentifier,
   formatIdentifier,
   IDENTIFIER_REGEX,
+  parseIdentifier,
 } from "../src/domain/identifiers.js";
 
 describe("identifiers", () => {

@@ -1,17 +1,19 @@
-import { describe, expect, it } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
+
 import os from "os";
+import { describe, expect, it } from "vitest";
+
+import {
+  createIssueFrontMatter,
+  ensureIssueFolder,
+  writeIssueFile,
+} from "../src/domain/issue.js";
 import {
   rebuildProjection,
   searchProjection,
 } from "../src/domain/projection.js";
 import { ensureDir, writeText } from "../src/utils/fs.js";
-import {
-  createIssueFrontMatter,
-  writeIssueFile,
-  ensureIssueFolder,
-} from "../src/domain/issue.js";
 
 async function setupRepo() {
   const repoRoot = await fs.mkdtemp(

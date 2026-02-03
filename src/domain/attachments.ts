@@ -1,8 +1,9 @@
-import path from "node:path";
 import crypto from "node:crypto";
-import { parseYaml, stringifyYaml } from "../utils/yaml.js";
-import { readText, writeText, fileExists, copyFile } from "../utils/fs.js";
 import fs from "node:fs/promises";
+import path from "node:path";
+
+import { copyFile, fileExists, readText, writeText } from "../utils/fs.js";
+import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 
 export type FileAttachment = {
   id: string;
@@ -38,7 +39,8 @@ export async function readAttachments(
     return { attachments: [] };
   }
   const raw = await readText(attachmentsPath);
-  const parsed = parseYaml<{ attachments?: Attachment[] }>(raw) || {};
+  const parsed = parseYaml<{ attachments?: Attachment[] }>(raw) ?? {};
+
   return { attachments: parsed.attachments ?? [] };
 }
 
@@ -47,10 +49,11 @@ export async function writeAttachments(
   attachments: Attachment[],
 ): Promise<void> {
   const attachmentsPath = path.join(issueDir, "attachments.yml");
-  if (!attachments || attachments.length === 0) {
+  if (attachments.length === 0) {
     if (await fileExists(attachmentsPath)) {
       await fs.unlink(attachmentsPath);
     }
+
     return;
   }
   const content = stringifyYaml({ attachments });
@@ -64,9 +67,13 @@ export async function addFileAttachment(
   createdAtIso: string,
 ): Promise<FileAttachment> {
   const attachmentsDir = path.join(issueDir, "attachments");
-  const fileName = filename || path.basename(sourcePath);
+  const fileName =
+    filename && filename.trim().length > 0
+      ? filename
+      : path.basename(sourcePath);
   const destPath = path.join(attachmentsDir, fileName);
   await copyFile(sourcePath, destPath);
+
   return {
     id: crypto.randomUUID(),
     type: "file",

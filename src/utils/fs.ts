@@ -8,6 +8,7 @@ export async function ensureDir(dirPath: string) {
 export async function fileExists(filePath: string) {
   try {
     await fs.access(filePath);
+
     return true;
   } catch {
     return false;
@@ -33,6 +34,7 @@ export async function writeText(
 export async function readDirNames(dirPath: string) {
   try {
     const entries = await fs.readdir(dirPath, { withFileTypes: true });
+
     return entries
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);

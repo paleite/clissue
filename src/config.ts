@@ -1,4 +1,5 @@
 import path from "node:path";
+
 import { fileExists, readText, writeText } from "./utils/fs.js";
 
 export const DEFAULT_CONFIG = {
@@ -28,14 +29,18 @@ export async function loadConfig(
     return { config: DEFAULT_CONFIG, configPath };
   }
   const raw = await readText(configPath);
-  const parsed = JSON.parse(raw);
+  const parsed = JSON.parse(raw) as Partial<Config> & {
+    minimumProposal?: Partial<Config["minimumProposal"]>;
+  };
+  const minimumProposal = parsed.minimumProposal ?? {};
+
   return {
     config: {
       ...DEFAULT_CONFIG,
       ...parsed,
       minimumProposal: {
         ...DEFAULT_CONFIG.minimumProposal,
-        ...parsed.minimumProposal,
+        ...minimumProposal,
       },
     },
     configPath,

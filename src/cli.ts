@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 import { Command } from "commander";
+
+import { attachCommand } from "./commands/attach.js";
 import { initCommand } from "./commands/init.js";
-import { newCommand } from "./commands/new.js";
-import { proposeCommand } from "./commands/propose.js";
+import { labelsCommand } from "./commands/labels.js";
 import { lintCommand } from "./commands/lint.js";
 import { listCommand } from "./commands/list.js";
-import { showCommand } from "./commands/show.js";
-import { searchCommand } from "./commands/search.js";
-import { attachCommand } from "./commands/attach.js";
-import { relationCommand } from "./commands/relation.js";
-import { rebuildCommand } from "./commands/rebuild.js";
-import { stateCommand } from "./commands/state.js";
-import { labelsCommand } from "./commands/labels.js";
+import { newCommand } from "./commands/new.js";
 import { priorityCommand } from "./commands/priority.js";
+import { proposeCommand } from "./commands/propose.js";
+import { rebuildCommand } from "./commands/rebuild.js";
+import { relationCommand } from "./commands/relation.js";
+import { searchCommand } from "./commands/search.js";
+import { showCommand } from "./commands/show.js";
 import { skillCommand } from "./commands/skill.js";
+import { stateCommand } from "./commands/state.js";
 
 const program = new Command();
 

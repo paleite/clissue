@@ -1,6 +1,7 @@
 import path from "node:path";
-import { loadConfig, type Config } from "../config.js";
-import { loadRegistries } from "../domain/registries.js";
+
+import { type Config, loadConfig } from "../config.js";
+import { formatIdentifier } from "../domain/identifiers.js";
 import {
   createIssueFrontMatter,
   ensureIssueBodyTemplate,
@@ -9,14 +10,14 @@ import {
   nextIssueNumber,
   writeIssueFile,
 } from "../domain/issue.js";
-import { formatIdentifier } from "../domain/identifiers.js";
 import { getPriorityName } from "../domain/priority.js";
+import { loadRegistries } from "../domain/registries.js";
 import {
-  nowIso,
-  writeText,
-  fileExists,
   ensureDir,
+  fileExists,
+  nowIso,
   readText,
+  writeText,
 } from "../utils/fs.js";
 
 type NewOptions = {
@@ -36,7 +37,7 @@ export async function newCommand(options: NewOptions) {
 
   const state = registries.states
     .filter((item) => item.teamId === team.id)
-    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
+    .sort((a, b) => a.position - b.position)[0];
   if (!state) {
     throw new Error(`No workflow state found for team ${team.key}`);
   }
@@ -89,7 +90,11 @@ async function updateIdMap(
   await ensureDir(path.dirname(idMapPath));
   let current: Record<string, string> = {};
   if (await fileExists(idMapPath)) {
-    current = JSON.parse(await readText(idMapPath));
+    const parsed = JSON.parse(await readText(idMapPath)) as Record<
+      string,
+      string
+    >;
+    current = parsed;
   }
   current[identifier] = issueId;
   await writeText(idMapPath, `${JSON.stringify(current, null, 2)}\n`);

@@ -1,6 +1,7 @@
 import path from "node:path";
+
 import { loadConfig } from "../config.js";
-import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
+import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import { getPriorityName, listPriorities } from "../domain/priority.js";
 
 type PriorityOptions = {
@@ -15,6 +16,7 @@ export async function priorityCommand(options: PriorityOptions) {
 
   if (options.list) {
     listPriorityOptions();
+
     return;
   }
 

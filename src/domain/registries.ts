@@ -1,7 +1,8 @@
-import path from "node:path";
 import crypto from "node:crypto";
+import path from "node:path";
+
 import type { Config } from "../config.js";
-import { fileExists, readText, writeText, ensureDir } from "../utils/fs.js";
+import { ensureDir, fileExists, readText, writeText } from "../utils/fs.js";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 
 export type TeamInput = {
@@ -54,15 +55,19 @@ export async function loadRegistries(
     readIfExists(labelsPath),
   ]);
 
-  const teams = teamsRaw
-    ? (parseYaml<{ teams?: TeamRegistryEntry[] }>(teamsRaw).teams ?? [])
-    : [];
-  const states = statesRaw
-    ? (parseYaml<{ states?: StateRegistryEntry[] }>(statesRaw).states ?? [])
-    : [];
-  const labels = labelsRaw
-    ? (parseYaml<{ labels?: LabelRegistryEntry[] }>(labelsRaw).labels ?? [])
-    : [];
+  const teamsParsed = teamsRaw
+    ? (parseYaml<{ teams?: TeamRegistryEntry[] }>(teamsRaw) ?? {})
+    : null;
+  const statesParsed = statesRaw
+    ? (parseYaml<{ states?: StateRegistryEntry[] }>(statesRaw) ?? {})
+    : null;
+  const labelsParsed = labelsRaw
+    ? (parseYaml<{ labels?: LabelRegistryEntry[] }>(labelsRaw) ?? {})
+    : null;
+
+  const teams = teamsParsed?.teams ?? [];
+  const states = statesParsed?.states ?? [];
+  const labels = labelsParsed?.labels ?? [];
 
   return {
     registryDir,
@@ -79,6 +84,7 @@ async function readIfExists(filePath: string): Promise<string | null> {
   if (!(await fileExists(filePath))) {
     return null;
   }
+
   return readText(filePath);
 }
 
@@ -95,7 +101,7 @@ export async function ensureDefaultRegistries(
   const labelsPath = path.join(registryDir, "issue-labels.yml");
 
   if (!(await fileExists(teamsPath))) {
-    if (!teamInput?.name || !teamInput?.key) {
+    if (!teamInput || !teamInput.name || !teamInput.key) {
       throw new Error(
         "Team name and key required to initialize teams registry.",
       );
@@ -182,7 +188,8 @@ export async function ensureDefaultRegistries(
 
 async function readPrimaryTeamId(teamsPath: string): Promise<string> {
   const raw = await readText(teamsPath);
-  const data = parseYaml<{ teams?: TeamRegistryEntry[] }>(raw);
+  const data = parseYaml<{ teams?: TeamRegistryEntry[] }>(raw) ?? {};
+
   return data.teams?.[0]?.id ?? cryptoRandomId();
 }
 

@@ -1,8 +1,9 @@
 import path from "node:path";
-import { loadConfig, type Config } from "../config.js";
-import { fileExists, readDirNames } from "../utils/fs.js";
-import { searchProjection, projectionPath } from "../domain/projection.js";
+
+import { type Config, loadConfig } from "../config.js";
 import { readIssue } from "../domain/issue.js";
+import { projectionPath, searchProjection } from "../domain/projection.js";
+import { fileExists, readDirNames } from "../utils/fs.js";
 
 type SearchOptions = {
   query: string;
@@ -27,6 +28,7 @@ export async function searchCommand(options: SearchOptions) {
 
   if (results.length === 0) {
     console.log("No results.");
+
     return;
   }
   for (const result of results) {
@@ -60,10 +62,12 @@ async function fallbackSearch(
       matches.push({ identifier: folder, title });
     }
   }
+
   return matches;
 }
 
 function extractTitle(body: string): string | null {
   const match = new RegExp(/^#\s+(.+)$/m).exec(body);
+
   return match?.[1]?.trim() ?? null;
 }

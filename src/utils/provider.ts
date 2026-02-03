@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import path from "node:path";
 import crypto from "node:crypto";
-import { ensureDir, readText, writeText, fileExists } from "./fs.js";
+import path from "node:path";
+
+import { ensureDir, fileExists, readText, writeText } from "./fs.js";
 
 type ProviderValidationResult = {
   ok: boolean;
@@ -75,8 +76,8 @@ export async function runProviderWithRepair({
 
     await writeText(paths.outputFilePath, "");
     const result = spawnSync(command, { shell: true, encoding: "utf8" });
-    lastStdout = result.stdout ?? "";
-    lastStderr = result.stderr ?? "";
+    lastStdout = typeof result.stdout === "string" ? result.stdout : "";
+    lastStderr = typeof result.stderr === "string" ? result.stderr : "";
     const rawOutput = await readRawOutput(paths.outputFilePath, lastStdout);
     const parsed = parseAndValidate(
       rawOutput,
@@ -91,7 +92,7 @@ export async function runProviderWithRepair({
         stderr: lastStderr,
       };
     }
-    lastError = parsed.error ?? "Provider output invalid";
+    lastError = parsed.error;
   }
 
   return { reason: lastError, stdout: lastStdout, stderr: lastStderr };
@@ -109,6 +110,7 @@ function buildRepairInstruction(attempt: number, lastError: string): string {
   if (attempt === 0) {
     return "";
   }
+
   return `Previous output invalid: ${lastError}. Return ONLY valid JSON matching schema.`;
 }
 
@@ -135,6 +137,7 @@ async function readRawOutput(
   if ((!rawOutput || rawOutput.trim().length === 0) && lastStdout.trim()) {
     rawOutput = lastStdout;
   }
+
   return rawOutput;
 }
 
@@ -145,19 +148,21 @@ function parseAndValidate(
   lastStderr: string,
 ): { ok: true; payload: unknown } | { ok: false; error: string } {
   try {
-    const payload = JSON.parse(rawOutput);
+    const payload: unknown = JSON.parse(rawOutput);
     if (typeof validate === "function") {
       const validation = validate(payload);
       if (!validation.ok) {
         return {
           ok: false,
-          error: validation.error || "Schema validation failed",
+          error: validation.error ?? "Schema validation failed",
         };
       }
     }
+
     return { ok: true, payload };
   } catch (error) {
     const base = error instanceof Error ? error.message : String(error);
+
     return {
       ok: false,
       error: `${base}. stdout=${truncate(lastStdout)} stderr=${truncate(lastStderr)}`,
@@ -172,5 +177,6 @@ function truncate(value: string, maxLength = 500): string {
   if (value.length <= maxLength) {
     return value;
   }
+
   return `${value.slice(0, maxLength)}...`;
 }
