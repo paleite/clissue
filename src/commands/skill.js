@@ -10,9 +10,9 @@ description: Issue-as-Code CLI reference and operational guidance. Use when work
 - Expect proposal creation to take up to 3 minutes depending on model latency and repo size.
 
 ## Commands
-- issue-as-code init
+- issue-as-code init [--team-name <NAME>] [--team-key <KEY>]
   - Initialize \`issue-as-code.config.json\` and registries.
-  - Prompt for team name and team key if no team registry exists.
+  - Prompt for team name and team key if no team registry exists and flags are not provided.
 
 - issue-as-code new --team-key <TEAM> --title "..."
   - Create a new issue without LLM assistance.

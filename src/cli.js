@@ -25,6 +25,8 @@ program
 program
   .command("init")
   .description("Initialize issue-as-code repo config and registries")
+  .option("--team-name <teamName>", "Team name (if teams registry is missing)")
+  .option("--team-key <teamKey>", "Team key (if teams registry is missing)")
   .action(initCommand);
 
 program

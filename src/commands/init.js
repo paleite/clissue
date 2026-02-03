@@ -5,7 +5,7 @@ import { writeDefaultConfig, loadConfig } from "../config.js";
 import { ensureDefaultRegistries } from "../domain/registries.js";
 import { ensureDir, fileExists } from "../utils/fs.js";
 
-export async function initCommand() {
+export async function initCommand(options = {}) {
   const repoRoot = process.cwd();
   await writeDefaultConfig(repoRoot);
   const { config } = await loadConfig(repoRoot);
@@ -13,7 +13,7 @@ export async function initCommand() {
   const teamsPath = path.join(registryDir, "teams.yml");
   let teamInput = null;
   if (!(await fileExists(teamsPath))) {
-    teamInput = await promptTeamInfo();
+    teamInput = await resolveTeamInfo(options);
   }
   await ensureDefaultRegistries(repoRoot, config, teamInput);
   await ensureDir(path.join(repoRoot, config.dataDir));
@@ -21,14 +21,31 @@ export async function initCommand() {
   console.log("Initialized issue-as-code config and registries.");
 }
 
-async function promptTeamInfo() {
+async function resolveTeamInfo(options) {
+  const nameInput =
+    typeof options.teamName === "string" ? options.teamName.trim() : "";
+  const keyInput =
+    typeof options.teamKey === "string" ? options.teamKey.trim() : "";
+  if (nameInput && keyInput) {
+    return validateTeamInfo(nameInput, keyInput);
+  }
+  return promptTeamInfo({
+    name: nameInput || null,
+    key: keyInput || null,
+  });
+}
+
+async function promptTeamInfo(seed) {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
   const ask = (question) =>
     new Promise((resolve) => rl.question(question, resolve));
-  const name = String(await ask("Team name: ")).trim();
+  let name = seed?.name ? String(seed.name).trim() : "";
+  if (!name) {
+    name = String(await ask("Team name: ")).trim();
+  }
   const nameSchema = z.string().min(1, "Team name is required.");
   const parsedName = nameSchema.safeParse(name);
   if (!parsedName.success) {
@@ -40,16 +57,30 @@ async function promptTeamInfo() {
       .replace(/[^A-Za-z]/g, "")
       .slice(0, 3)
       .toUpperCase() || "A";
-  const keyInput = String(
-    await ask(`Team key (default ${suggested}): `),
-  ).trim();
-  const key = (keyInput || suggested).toUpperCase();
+  let key =
+    seed?.key && String(seed.key).trim()
+      ? String(seed.key).trim().toUpperCase()
+      : "";
+  if (!key) {
+    const keyPrompt = `Team key (default ${suggested}): `;
+    const answer = String(await ask(keyPrompt)).trim();
+    key = (answer || suggested).toUpperCase();
+  }
+  rl.close();
+  return validateTeamInfo(name, key);
+}
+
+function validateTeamInfo(name, key) {
+  const nameSchema = z.string().min(1, "Team name is required.");
   const keySchema = z
     .string()
     .min(1, "Team key is required.")
     .regex(/^[A-Z0-9]+$/, "Team key must be uppercase letters or numbers.");
+  const parsedName = nameSchema.safeParse(name);
+  if (!parsedName.success) {
+    throw new Error(parsedName.error.message);
+  }
   const parsedKey = keySchema.safeParse(key);
-  rl.close();
   if (!parsedKey.success) {
     throw new Error(parsedKey.error.message);
   }
