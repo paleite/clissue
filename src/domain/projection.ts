@@ -1,5 +1,5 @@
 import path from "path";
-// @ts-expect-error TS(7016): Could not find a declaration file for module 'sql.... Remove this comment to see the full error message
+// @ts-expect-error TS(7016) FIXME: Could not find a declaration file for module 'sql.... Remove this comment to see the full error message
 import initSqlJs from "sql.js";
 import {
   readDirNames,
@@ -211,7 +211,7 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
   }
 
   const data = db.export();
-  // @ts-expect-error TS(2345): Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
+  // @ts-expect-error TS(2345) FIXME: Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
   await writeText(dbPath, Buffer.from(data), null);
   db.close();
   return dbPath;
@@ -227,7 +227,7 @@ export async function searchProjection(
     return [];
   }
   const SQL = await getSql();
-  // @ts-expect-error TS(2345): Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
+  // @ts-expect-error TS(2345) FIXME: Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
   const file = await readText(dbPath, null);
   const data = Buffer.from(file);
   const db = new SQL.Database(new Uint8Array(data));

@@ -15,7 +15,7 @@ export async function initCommand(options = {}) {
   if (!(await fileExists(teamsPath))) {
     teamInput = await resolveTeamInfo(options);
   }
-  // @ts-expect-error TS(2345): Argument of type '{ name: any; key: any; } | null'... Remove this comment to see the full error message
+  // @ts-expect-error TS(2345) FIXME: Argument of type '{ name: any; key: any; } | null'... Remove this comment to see the full error message
   await ensureDefaultRegistries(repoRoot, config, teamInput);
   await ensureDir(path.join(repoRoot, config.dataDir));
   await ensureDir(path.join(repoRoot, config.issuesDir));

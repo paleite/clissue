@@ -74,13 +74,13 @@ export function orderedFrontMatter(frontMatter: $TSFixMe) {
   const ordered = {};
   for (const key of FRONT_MATTER_KEY_ORDER) {
     if (Object.prototype.hasOwnProperty.call(frontMatter, key)) {
-      // @ts-expect-error TS(7053): Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
+      // @ts-expect-error TS(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
       ordered[key] = frontMatter[key];
     }
   }
   for (const key of Object.keys(frontMatter)) {
     if (!Object.prototype.hasOwnProperty.call(ordered, key)) {
-      // @ts-expect-error TS(7053): Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
+      // @ts-expect-error TS(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
       ordered[key] = frontMatter[key];
     }
   }

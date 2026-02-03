@@ -15,7 +15,7 @@ export async function fileExists(filePath: $TSFixMe) {
 }
 
 export async function readText(filePath: $TSFixMe, encoding = "utf8") {
-  // @ts-expect-error TS(2769): No overload matches this call.
+  // @ts-expect-error TS(2769) FIXME: No overload matches this call.
   return fs.readFile(filePath, encoding);
 }
 
@@ -25,7 +25,7 @@ export async function writeText(
   encoding = "utf8",
 ) {
   await ensureDir(path.dirname(filePath));
-  // @ts-expect-error TS(2345): Argument of type 'string' is not assignable to par... Remove this comment to see the full error message
+  // @ts-expect-error TS(2345) FIXME: Argument of type 'string' is not assignable to par... Remove this comment to see the full error message
   await fs.writeFile(filePath, content, encoding ?? undefined);
 }
 

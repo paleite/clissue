@@ -4,27 +4,30 @@
   "description": "Local-first issue tracking as files",
   "type": "module",
   "bin": {
-    "issue-as-code": "src/cli.js"
+    "issue-as-code": "dist/src/cli.js"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "format": "prettier --write .",
+    "lint": "pnpm build && node dist/src/cli.js lint",
+    "lint:fix": "pnpm build && node dist/src/cli.js lint --fix",
     "test": "vitest run",
-    "lint": "node src/cli.js lint",
-    "lint:fix": "node src/cli.js lint --fix",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.0",
     "commander": "^12.1.0",
-    "prettier": "^3.8.1",
     "sql.js": "^1.10.2",
     "ts-migrate": "^0.1.35",
-    "typescript": "4.7.2",
     "yaml": "^2.5.1",
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@tsconfig/strictest": "^2.0.8",
     "@types/node": "^22",
+    "prettier": "^3.8.1",
+    "typescript": "5.9.3",
     "vitest": "^2.1.1"
   },
   "pnpm": {}
