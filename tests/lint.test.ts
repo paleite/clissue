@@ -22,7 +22,7 @@ async function setupRepo() {
       },
       null,
       2,
-    )  }\n`,
+    )}\n`,
   );
 
   const registryDir = path.join(repoRoot, "issues/registry");

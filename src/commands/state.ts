@@ -48,7 +48,11 @@ function findState(registries: $TSFixMe, input: $TSFixMe, teamId: $TSFixMe) {
   const candidates = registries.states.filter(
     (state: $TSFixMe) => state.teamId === teamId,
   );
-  return candidates.find((state: $TSFixMe) => state.id === input) ||
-  candidates.find((state: $TSFixMe) => state.name.toLowerCase() === normalized) ||
-  null;
+  return (
+    candidates.find((state: $TSFixMe) => state.id === input) ||
+    candidates.find(
+      (state: $TSFixMe) => state.name.toLowerCase() === normalized,
+    ) ||
+    null
+  );
 }

@@ -9,7 +9,7 @@ export async function runProviderWithRepair({
   schemaJson,
   maxRetries,
   dataDir,
-  validate
+  validate,
 }: $TSFixMe) {
   if (!providerCommandTemplate || providerCommandTemplate.trim().length === 0) {
     return {

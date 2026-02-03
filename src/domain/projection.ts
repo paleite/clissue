@@ -217,7 +217,11 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
   return dbPath;
 }
 
-export async function searchProjection(repoRoot: $TSFixMe, config: $TSFixMe, query: $TSFixMe) {
+export async function searchProjection(
+  repoRoot: $TSFixMe,
+  config: $TSFixMe,
+  query: $TSFixMe,
+) {
   const dbPath = projectionPath(repoRoot, config);
   if (!(await fileExists(dbPath))) {
     return [];

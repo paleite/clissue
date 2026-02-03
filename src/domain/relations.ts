@@ -26,10 +26,7 @@ export async function writeRelations(issueDir: $TSFixMe, relations: $TSFixMe) {
   await writeText(relationsPath, content);
 }
 
-export function buildRelation({
-  type,
-  relatedIssueId
-}: $TSFixMe) {
+export function buildRelation({ type, relatedIssueId }: $TSFixMe) {
   return {
     relationId: crypto.randomUUID(),
     type,

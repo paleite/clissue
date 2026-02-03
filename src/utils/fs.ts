@@ -19,7 +19,11 @@ export async function readText(filePath: $TSFixMe, encoding = "utf8") {
   return fs.readFile(filePath, encoding);
 }
 
-export async function writeText(filePath: $TSFixMe, content: $TSFixMe, encoding = "utf8") {
+export async function writeText(
+  filePath: $TSFixMe,
+  content: $TSFixMe,
+  encoding = "utf8",
+) {
   await ensureDir(path.dirname(filePath));
   // @ts-expect-error TS(2345): Argument of type 'string' is not assignable to par... Remove this comment to see the full error message
   await fs.writeFile(filePath, content, encoding ?? undefined);

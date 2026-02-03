@@ -25,16 +25,18 @@ export async function relationCommand(options: $TSFixMe) {
 
   if (options.remove) {
     const filtered = relations.filter(
-      (relation: $TSFixMe) => !(
-        relation.type === options.type &&
-        relation.relatedIssueId === relatedIssueId
-      ),
+      (relation: $TSFixMe) =>
+        !(
+          relation.type === options.type &&
+          relation.relatedIssueId === relatedIssueId
+        ),
     );
     await writeRelations(issueDir, filtered);
   } else {
     const exists = relations.some(
-      (relation: $TSFixMe) => relation.type === options.type &&
-      relation.relatedIssueId === relatedIssueId,
+      (relation: $TSFixMe) =>
+        relation.type === options.type &&
+        relation.relatedIssueId === relatedIssueId,
     );
     if (!exists) {
       relations.push(buildRelation({ type: options.type, relatedIssueId }));

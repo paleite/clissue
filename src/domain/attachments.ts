@@ -14,7 +14,10 @@ export async function readAttachments(issueDir: $TSFixMe) {
   return { attachments: parsed.attachments ?? [] };
 }
 
-export async function writeAttachments(issueDir: $TSFixMe, attachments: $TSFixMe) {
+export async function writeAttachments(
+  issueDir: $TSFixMe,
+  attachments: $TSFixMe,
+) {
   const attachmentsPath = path.join(issueDir, "attachments.yml");
   if (!attachments || attachments.length === 0) {
     if (await fileExists(attachmentsPath)) {

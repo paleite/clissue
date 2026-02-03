@@ -50,7 +50,7 @@ export function createIssueFrontMatter({
   priority,
   priorityName,
   createdAt,
-  updatedAt
+  updatedAt,
 }: $TSFixMe) {
   const frontMatter = {
     identifier,
@@ -87,7 +87,11 @@ export function orderedFrontMatter(frontMatter: $TSFixMe) {
   return ordered;
 }
 
-export async function writeIssueFile(issueDir: $TSFixMe, frontMatter: $TSFixMe, body: $TSFixMe) {
+export async function writeIssueFile(
+  issueDir: $TSFixMe,
+  frontMatter: $TSFixMe,
+  body: $TSFixMe,
+) {
   const issuePath = path.join(issueDir, "issue.md");
   const content = serializeFrontMatter(orderedFrontMatter(frontMatter), body);
   await writeText(issuePath, content);
@@ -131,7 +135,7 @@ export async function ensureIssueFolder(issueDir: $TSFixMe) {
 
 export function ensureIssueBodyTemplate({
   descriptionMarkdown,
-  codePointers
+  codePointers,
 }: $TSFixMe) {
   if (descriptionMarkdown && descriptionMarkdown.trim()) {
     return appendCodePointers(descriptionMarkdown, codePointers);

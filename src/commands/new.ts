@@ -24,14 +24,18 @@ export async function newCommand(options: $TSFixMe) {
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
 
-  const team = registries.teams.find((item: $TSFixMe) => item.key === options.teamKey);
+  const team = registries.teams.find(
+    (item: $TSFixMe) => item.key === options.teamKey,
+  );
   if (!team) {
     throw new Error(`Unknown team key: ${options.teamKey}`);
   }
 
   const state = registries.states
     .filter((item: $TSFixMe) => item.teamId === team.id)
-    .sort((a: $TSFixMe, b: $TSFixMe) => (a.position ?? 0) - (b.position ?? 0))[0];
+    .sort(
+      (a: $TSFixMe, b: $TSFixMe) => (a.position ?? 0) - (b.position ?? 0),
+    )[0];
   if (!state) {
     throw new Error(`No workflow state found for team ${team.key}`);
   }
@@ -69,7 +73,12 @@ export async function newCommand(options: $TSFixMe) {
   console.log(`Created ${identifier}`);
 }
 
-async function updateIdMap(repoRoot: $TSFixMe, config: $TSFixMe, identifier: $TSFixMe, issueId: $TSFixMe) {
+async function updateIdMap(
+  repoRoot: $TSFixMe,
+  config: $TSFixMe,
+  identifier: $TSFixMe,
+  issueId: $TSFixMe,
+) {
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   await ensureDir(path.dirname(idMapPath));
   let current = {};

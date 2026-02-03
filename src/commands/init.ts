@@ -41,7 +41,8 @@ async function promptTeamInfo(seed: $TSFixMe) {
     input: process.stdin,
     output: process.stdout,
   });
-  const ask = (question: $TSFixMe) => new Promise((resolve) => rl.question(question, resolve));
+  const ask = (question: $TSFixMe) =>
+    new Promise((resolve) => rl.question(question, resolve));
   let name = seed?.name ? String(seed.name).trim() : "";
   if (!name) {
     name = String(await ask("Team name: ")).trim();

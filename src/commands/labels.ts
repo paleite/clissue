@@ -59,9 +59,11 @@ function listLabels(registries: $TSFixMe) {
 
 function findLabel(registries: $TSFixMe, input: $TSFixMe) {
   const normalized = input.toLowerCase();
-  return registries.labels.find((label: $TSFixMe) => label.id === input) ||
-  registries.labels.find(
-    (label: $TSFixMe) => label.name.toLowerCase() === normalized,
-  ) ||
-  null;
+  return (
+    registries.labels.find((label: $TSFixMe) => label.id === input) ||
+    registries.labels.find(
+      (label: $TSFixMe) => label.name.toLowerCase() === normalized,
+    ) ||
+    null
+  );
 }

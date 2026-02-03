@@ -157,11 +157,15 @@ export async function proposeCommand(options: $TSFixMe) {
     throw new Error("Provider returned invalid payload after retries.");
   }
   enforceMinimums(config, proposal);
-  const team = registries.teams.find((item: $TSFixMe) => item.id === proposal.teamId);
+  const team = registries.teams.find(
+    (item: $TSFixMe) => item.id === proposal.teamId,
+  );
   if (!team || team.key !== proposal.teamKey) {
     throw new Error("Proposed team does not match registries");
   }
-  const state = registries.states.find((item: $TSFixMe) => item.id === proposal.stateId);
+  const state = registries.states.find(
+    (item: $TSFixMe) => item.id === proposal.stateId,
+  );
   if (!state || state.teamId !== team.id) {
     throw new Error("Proposed state does not belong to team");
   }
@@ -179,7 +183,8 @@ export async function proposeCommand(options: $TSFixMe) {
   const now = nowIso();
   const labelPairs = proposal.labelIds.map((id) => ({
     id,
-    name: registries.labels.find((label: $TSFixMe) => label.id === id)?.name ?? "",
+    name:
+      registries.labels.find((label: $TSFixMe) => label.id === id)?.name ?? "",
   }));
   const sortedLabels = labelPairs
     .slice()
@@ -246,7 +251,7 @@ function renderProposalPreview({
   labelNames,
   priority,
   draftDir,
-  body
+  body,
 }: $TSFixMe) {
   const labels = labelNames.length > 0 ? labelNames.join(", ") : "(none)";
   console.log("");
@@ -300,12 +305,14 @@ function enforceMinimums(config: $TSFixMe, proposal: $TSFixMe) {
   if (shortDod) {
     throw new Error("Definition of done items must be at least 6 characters.");
   }
-  const placeholderAc = proposal.acceptanceCriteria.find((item: $TSFixMe) => /\[PLACEHOLDER FOR AGENTS:/i.test(item),
+  const placeholderAc = proposal.acceptanceCriteria.find((item: $TSFixMe) =>
+    /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
   if (placeholderAc) {
     throw new Error("Acceptance criteria contains placeholder text.");
   }
-  const placeholderDod = proposal.definitionOfDone.find((item: $TSFixMe) => /\[PLACEHOLDER FOR AGENTS:/i.test(item),
+  const placeholderDod = proposal.definitionOfDone.find((item: $TSFixMe) =>
+    /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
   if (placeholderDod) {
     throw new Error("Definition of done contains placeholder text.");
@@ -424,7 +431,11 @@ function escapeRegex(value: $TSFixMe) {
   return value.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
 }
 
-function replaceSectionBlock(markdown: $TSFixMe, heading: $TSFixMe, content: $TSFixMe) {
+function replaceSectionBlock(
+  markdown: $TSFixMe,
+  heading: $TSFixMe,
+  content: $TSFixMe,
+) {
   const pattern = new RegExp(
     `^##\\s+${escapeRegex(heading)}\\s*\\n[\\s\\S]*?(?=^##\\s+|\\n#\\s+|$)`,
     "mi",
@@ -475,7 +486,12 @@ async function promptAccept(identifier: $TSFixMe, title: $TSFixMe) {
   return String(answer).trim().toLowerCase() === "y";
 }
 
-async function updateIdMap(repoRoot: $TSFixMe, config: $TSFixMe, identifier: $TSFixMe, issueId: $TSFixMe) {
+async function updateIdMap(
+  repoRoot: $TSFixMe,
+  config: $TSFixMe,
+  identifier: $TSFixMe,
+  issueId: $TSFixMe,
+) {
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   await ensureDir(path.dirname(idMapPath));
   let current = {};

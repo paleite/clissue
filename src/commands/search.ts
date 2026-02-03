@@ -25,7 +25,11 @@ export async function searchCommand(options: $TSFixMe) {
   }
 }
 
-async function fallbackSearch(repoRoot: $TSFixMe, config: $TSFixMe, query: $TSFixMe) {
+async function fallbackSearch(
+  repoRoot: $TSFixMe,
+  config: $TSFixMe,
+  query: $TSFixMe,
+) {
   const issuesDir = path.join(repoRoot, config.issuesDir);
   const issueFolders = (await readDirNames(issuesDir)).filter(
     (dir) => dir !== "registry",

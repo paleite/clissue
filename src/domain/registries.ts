@@ -50,20 +50,24 @@ export async function ensureDefaultRegistries(
   const labelsPath = path.join(registryDir, "issue-labels.yml");
 
   if (!(await fileExists(teamsPath))) {
-    if (!teamInput || !(teamInput as $TSFixMe).name || !(teamInput as $TSFixMe).key) {
+    if (
+      !teamInput ||
+      !(teamInput as $TSFixMe).name ||
+      !(teamInput as $TSFixMe).key
+    ) {
       throw new Error(
         "Team name and key required to initialize teams registry.",
       );
     }
     const teamsDoc = stringifyYaml({
-    teams: [
+      teams: [
         {
-            id: cryptoRandomId(),
-            key: (teamInput as $TSFixMe).key,
-            name: (teamInput as $TSFixMe).name,
+          id: cryptoRandomId(),
+          key: (teamInput as $TSFixMe).key,
+          name: (teamInput as $TSFixMe).name,
         },
-    ],
-});
+      ],
+    });
     await writeText(teamsPath, teamsDoc);
   }
 
