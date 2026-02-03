@@ -1,36 +1,52 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import initSqlJs from "sql.js";
-import {
-  readDirNames,
-  fileExists,
-  ensureDir,
-  readText,
-  writeText,
-} from "../utils/fs.js";
+import { readDirNames, fileExists, ensureDir } from "../utils/fs.js";
 import { readIssue } from "./issue.js";
 import { loadRegistries } from "./registries.js";
 import { readAttachments } from "./attachments.js";
 import { readRelations } from "./relations.js";
+import type { Config } from "../config.js";
 
-let sqlPromise: $TSFixMe = null;
+type ProjectionConfig = Pick<Config, "dataDir" | "issuesDir" | "registriesDir">;
+type SqlJsStatic = Awaited<ReturnType<typeof initSqlJs>>;
+type SqlDatabase = {
+  exec: (sql: string) => Array<{ values: unknown[][] }>;
+  prepare: (sql: string) => SqlStatement;
+  export: () => Uint8Array;
+  close: () => void;
+};
 
-async function getSql() {
+type SqlStatement = {
+  bind: (params: unknown[]) => void;
+  step: () => boolean;
+  getAsObject: () => Record<string, unknown>;
+  run: (params: unknown[]) => void;
+  free: () => void;
+};
+type SearchResult = { identifier: string; title: string };
+
+let sqlPromise: Promise<SqlJsStatic> | null = null;
+
+async function getSql(): Promise<SqlJsStatic> {
   if (!sqlPromise) {
     sqlPromise = initSqlJs();
   }
   return sqlPromise;
 }
 
-export function projectionPath(repoRoot: $TSFixMe, config: $TSFixMe) {
+export function projectionPath(repoRoot: string, config: ProjectionConfig) {
   return path.join(repoRoot, config.dataDir, "issue-as-code.sqlite");
 }
 
-export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
+export async function rebuildProjection(
+  repoRoot: string,
+  config: ProjectionConfig,
+): Promise<string> {
   const dbPath = projectionPath(repoRoot, config);
   await ensureDir(path.dirname(dbPath));
   const SQL = await getSql();
-  const db = new SQL.Database();
+  const db = new SQL.Database() as unknown as SqlDatabase;
 
   db.exec(`
     DROP TABLE IF EXISTS issue_relations;
@@ -158,7 +174,9 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
     }
     const { frontMatter, body } = await readIssue(issueDir);
     const title =
-      frontMatter.title ?? extractTitle(body) ?? frontMatter.identifier;
+      (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
+      extractTitle(body) ??
+      String(frontMatter.identifier ?? folder);
     const description = body ?? "";
     insertIssue.run([
       frontMatter.id,
@@ -173,11 +191,16 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
     ]);
 
     if (insertFts) {
-      const rowid = db.exec("SELECT last_insert_rowid() AS id")[0].values[0][0];
-      insertFts.run([rowid, frontMatter.identifier, title, description]);
+      const rowidResult = db.exec("SELECT last_insert_rowid() AS id");
+      const rowid = rowidResult[0]?.values?.[0]?.[0];
+      if (rowid !== undefined) {
+        insertFts.run([rowid, frontMatter.identifier, title, description]);
+      }
     }
 
-    const labelIds = frontMatter.labelIds ?? [];
+    const labelIds = Array.isArray(frontMatter.labelIds)
+      ? (frontMatter.labelIds as string[])
+      : [];
     for (const labelId of labelIds) {
       insertIssueLabel.run([frontMatter.id, labelId]);
     }
@@ -225,17 +248,17 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
 }
 
 export async function searchProjection(
-  repoRoot: $TSFixMe,
-  config: $TSFixMe,
-  query: $TSFixMe,
-) {
+  repoRoot: string,
+  config: ProjectionConfig,
+  query: string,
+): Promise<SearchResult[]> {
   const dbPath = projectionPath(repoRoot, config);
   if (!(await fileExists(dbPath))) {
     return [];
   }
   const SQL = await getSql();
   const data = await fs.readFile(dbPath);
-  const db = new SQL.Database(new Uint8Array(data));
+  const db = new SQL.Database(new Uint8Array(data)) as unknown as SqlDatabase;
   const hasFts = hasFtsTable(db);
   const stmt = hasFts
     ? db.prepare(`
@@ -258,22 +281,25 @@ export async function searchProjection(
     const like = `%${query}%`;
     stmt.bind([like, like, like]);
   }
-  const results = [];
+  const results: SearchResult[] = [];
   while (stmt.step()) {
     const row = stmt.getAsObject();
-    results.push({ identifier: row.identifier, title: row.title });
+    results.push({
+      identifier: String(row.identifier ?? ""),
+      title: String(row.title ?? ""),
+    });
   }
   stmt.free();
   db.close();
   return results;
 }
 
-function extractTitle(body: $TSFixMe) {
+function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
-  return match ? match[1].trim() : null;
+  return match?.[1]?.trim() ?? null;
 }
 
-function tryCreateFts(db: $TSFixMe) {
+function tryCreateFts(db: SqlDatabase) {
   try {
     db.exec(
       "CREATE VIRTUAL TABLE issues_fts USING fts5(identifier, title, description, content='issues', content_rowid='rowid');",
@@ -284,9 +310,9 @@ function tryCreateFts(db: $TSFixMe) {
   }
 }
 
-function hasFtsTable(db: $TSFixMe) {
+function hasFtsTable(db: SqlDatabase) {
   const res = db.exec(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='issues_fts';",
   );
-  return res.length > 0 && res[0].values.length > 0;
+  return res.length > 0 && (res[0]?.values?.length ?? 0) > 0;
 }
