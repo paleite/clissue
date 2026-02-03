@@ -1,5 +1,5 @@
 import path from "node:path";
-import crypto from "crypto";
+import crypto from "node:crypto";
 import {
   parseFrontMatter,
   serializeFrontMatter,
@@ -9,7 +9,6 @@ import {
   writeText,
   ensureDir,
   readDirNames,
-  fileExists,
   nowIso,
 } from "../utils/fs.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
@@ -30,7 +29,7 @@ const FRONT_MATTER_KEY_ORDER = [
   "updatedAt",
 ];
 
-export type IssueFrontMatter = Record<string, any>;
+export type IssueFrontMatter = Record<string, unknown>;
 
 export type IssueFrontMatterInput = {
   identifier: string;
@@ -83,12 +82,12 @@ export function createIssueFrontMatter(
 export function orderedFrontMatter(frontMatter: IssueFrontMatter) {
   const ordered: IssueFrontMatter = {};
   for (const key of FRONT_MATTER_KEY_ORDER) {
-    if (Object.prototype.hasOwnProperty.call(frontMatter, key)) {
+    if (Object.hasOwn(frontMatter, key)) {
       ordered[key] = frontMatter[key];
     }
   }
   for (const key of Object.keys(frontMatter)) {
-    if (!Object.prototype.hasOwnProperty.call(ordered, key)) {
+    if (!Object.hasOwn(ordered, key)) {
       ordered[key] = frontMatter[key];
     }
   }
@@ -151,7 +150,7 @@ export function ensureIssueBodyTemplate({
   descriptionMarkdown?: string;
   codePointers?: CodePointer[];
 }): string {
-  if (descriptionMarkdown && descriptionMarkdown.trim()) {
+  if (descriptionMarkdown?.trim()) {
     return appendCodePointers(descriptionMarkdown, codePointers);
   }
   const pointersSection = formatCodePointers(codePointers);

@@ -356,38 +356,6 @@ function buildDescriptionMarkdown(config: Config, proposal: ProposePayload) {
   return result.trimEnd();
 }
 
-function mergeSections(base: string, override: string): string {
-  const sectionRegex = /^##\\s+(.+)$/gm;
-  const sections = new Map<string, string>();
-  let match;
-  let currentTitle: string | null = null;
-  let lastIndex = 0;
-
-  while ((match = sectionRegex.exec(override)) !== null) {
-    if (currentTitle) {
-      sections.set(currentTitle, override.slice(lastIndex, match.index).trim());
-    }
-    const title = match[1];
-    if (!title) {
-      continue;
-    }
-    currentTitle = title.trim();
-    lastIndex = match.index + match[0].length;
-  }
-  if (currentTitle) {
-    sections.set(currentTitle, override.slice(lastIndex).trim());
-  }
-
-  let result = base;
-  for (const [title, content] of sections.entries()) {
-    if (!content || content.length === 0) {
-      continue;
-    }
-    result = replaceSectionBlock(result, title, content);
-  }
-  return result;
-}
-
 function validateProposalPayload(
   payload: unknown,
   config: Config,
@@ -451,21 +419,6 @@ function extractSection(markdown: string, heading: string): string {
 
 function escapeRegex(value: string): string {
   return value.replaceAll(/[.*+?^${}()|[\\]\\\\]/g, String.raw`\$&`);
-}
-
-function replaceSectionBlock(
-  markdown: string,
-  heading: string,
-  content: string,
-): string {
-  const pattern = new RegExp(
-    String.raw`^##\s+${escapeRegex(heading)}\s*\n[\s\S]*?(?=^##\s+|\n#\s+|$)`,
-    "mi",
-  );
-  if (!pattern.test(markdown)) {
-    return markdown;
-  }
-  return markdown.replace(pattern, String.raw`## ${heading}\n\n${content}\n`);
 }
 
 function containsPlaceholder(text: string): boolean {

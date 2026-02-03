@@ -31,6 +31,12 @@ type ProviderFailureResult = {
   stderr: string;
 };
 
+type SessionPaths = {
+  inputFilePath: string;
+  outputFilePath: string;
+  schemaFilePath: string;
+};
+
 export async function runProviderWithRepair({
   providerCommandTemplate,
   inputText,
@@ -50,63 +56,113 @@ export async function runProviderWithRepair({
   const sessionId = crypto.randomUUID();
   const sessionDir = path.join(dataDir, "provider", sessionId);
   await ensureDir(sessionDir);
-  const inputFilePath = path.join(sessionDir, "input.txt");
-  const outputFilePath = path.join(sessionDir, "output.json");
-  const schemaFilePath = path.join(sessionDir, "schema.json");
+  const paths = buildSessionPaths(sessionDir);
 
-  await writeText(inputFilePath, inputText);
-  await writeText(schemaFilePath, JSON.stringify(schemaJson, null, 2));
+  await writeText(paths.inputFilePath, inputText);
+  await writeText(paths.schemaFilePath, JSON.stringify(schemaJson, null, 2));
 
   let lastStdout = "";
   let lastStderr = "";
   let lastError = "Provider output invalid";
 
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-    const repairInstruction =
-      attempt === 0
-        ? ""
-        : `Previous output invalid: ${lastError}. Return ONLY valid JSON matching schema.`;
+    const repairInstruction = buildRepairInstruction(attempt, lastError);
+    const command = buildCommand(
+      providerCommandTemplate,
+      paths,
+      repairInstruction,
+    );
 
-    const command = providerCommandTemplate
-      .replaceAll("{{inputFilePath}}", inputFilePath)
-      .replaceAll("{{outputFilePath}}", outputFilePath)
-      .replaceAll("{{schemaFilePath}}", schemaFilePath)
-      .replaceAll("{{repairInstruction}}", repairInstruction);
-
-    await writeText(outputFilePath, "");
+    await writeText(paths.outputFilePath, "");
     const result = spawnSync(command, { shell: true, encoding: "utf8" });
     lastStdout = result.stdout ?? "";
     lastStderr = result.stderr ?? "";
-
-    let rawOutput = lastStdout;
-    if (await fileExists(outputFilePath)) {
-      rawOutput = await readText(outputFilePath);
+    const rawOutput = await readRawOutput(paths.outputFilePath, lastStdout);
+    const parsed = parseAndValidate(
+      rawOutput,
+      validate,
+      lastStdout,
+      lastStderr,
+    );
+    if (parsed.ok) {
+      return {
+        payload: parsed.payload,
+        stdout: lastStdout,
+        stderr: lastStderr,
+      };
     }
-    if (
-      (!rawOutput || rawOutput.trim().length === 0) &&
-      lastStdout.trim().length > 0
-    ) {
-      rawOutput = lastStdout;
-    }
-
-    try {
-      const payload = JSON.parse(rawOutput);
-      if (typeof validate === "function") {
-        const validation = validate(payload);
-        if (validation.ok) {
-          return { payload, stdout: lastStdout, stderr: lastStderr };
-        }
-        lastError = validation.error || "Schema validation failed";
-      } else {
-        return { payload, stdout: lastStdout, stderr: lastStderr };
-      }
-    } catch (error) {
-      const base = error instanceof Error ? error.message : String(error);
-      lastError = `${base}. stdout=${truncate(lastStdout)} stderr=${truncate(lastStderr)}`;
-    }
+    lastError = parsed.error ?? "Provider output invalid";
   }
 
   return { reason: lastError, stdout: lastStdout, stderr: lastStderr };
+}
+
+function buildSessionPaths(sessionDir: string): SessionPaths {
+  return {
+    inputFilePath: path.join(sessionDir, "input.txt"),
+    outputFilePath: path.join(sessionDir, "output.json"),
+    schemaFilePath: path.join(sessionDir, "schema.json"),
+  };
+}
+
+function buildRepairInstruction(attempt: number, lastError: string): string {
+  if (attempt === 0) {
+    return "";
+  }
+  return `Previous output invalid: ${lastError}. Return ONLY valid JSON matching schema.`;
+}
+
+function buildCommand(
+  template: string,
+  paths: SessionPaths,
+  repairInstruction: string,
+): string {
+  return template
+    .replaceAll("{{inputFilePath}}", paths.inputFilePath)
+    .replaceAll("{{outputFilePath}}", paths.outputFilePath)
+    .replaceAll("{{schemaFilePath}}", paths.schemaFilePath)
+    .replaceAll("{{repairInstruction}}", repairInstruction);
+}
+
+async function readRawOutput(
+  outputFilePath: string,
+  lastStdout: string,
+): Promise<string> {
+  let rawOutput = lastStdout;
+  if (await fileExists(outputFilePath)) {
+    rawOutput = await readText(outputFilePath);
+  }
+  if ((!rawOutput || rawOutput.trim().length === 0) && lastStdout.trim()) {
+    rawOutput = lastStdout;
+  }
+  return rawOutput;
+}
+
+function parseAndValidate(
+  rawOutput: string,
+  validate: ProviderValidator | undefined,
+  lastStdout: string,
+  lastStderr: string,
+): { ok: true; payload: unknown } | { ok: false; error: string } {
+  try {
+    const payload = JSON.parse(rawOutput);
+    if (typeof validate === "function") {
+      const validation = validate(payload);
+      if (!validation.ok) {
+        return {
+          ok: false,
+          error: validation.error || "Schema validation failed",
+        };
+      }
+    }
+    return { ok: true, payload };
+  } catch (error) {
+    const base = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      error: `${base}. stdout=${truncate(lastStdout)} stderr=${truncate(lastStderr)}`,
+    };
+  }
 }
 
 function truncate(value: string, maxLength = 500): string {

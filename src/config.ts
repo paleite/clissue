@@ -42,11 +42,10 @@ export async function loadConfig(
   };
 }
 
-export async function writeDefaultConfig(repoRoot: string): Promise<string> {
+export async function writeDefaultConfig(repoRoot: string): Promise<void> {
   const configPath = path.join(repoRoot, "issue-as-code.config.json");
   if (await fileExists(configPath)) {
-    return configPath;
+    return;
   }
   await writeText(configPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`);
-  return configPath;
 }

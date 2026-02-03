@@ -1,6 +1,6 @@
 import YAML from "yaml";
 
-export function parseYaml<T = any>(text: string): T {
+export function parseYaml<T = unknown>(text: string): T {
   return YAML.parse(text) as T;
 }
 
