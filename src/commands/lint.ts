@@ -1,7 +1,7 @@
 import { loadConfig } from "../config.js";
 import { lintRepo } from "../domain/lint.js";
 
-export async function lintCommand(options) {
+export async function lintCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const diagnostics = await lintRepo(repoRoot, config, {

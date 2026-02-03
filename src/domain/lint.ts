@@ -13,7 +13,9 @@ import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
 import { getPriorityName } from "./priority.js";
 
-export async function lintRepo(repoRoot, config, { fix }) {
+export async function lintRepo(repoRoot: $TSFixMe, config: $TSFixMe, {
+  fix
+}: $TSFixMe) {
   const diagnostics = [];
   const { teams, states, labels } = await loadRegistries(repoRoot, config);
   const issuesDir = path.join(repoRoot, config.issuesDir);
@@ -125,6 +127,7 @@ export async function lintRepo(repoRoot, config, { fix }) {
       rawYaml,
     );
     diagnostics.push(
+      // @ts-expect-error TS(7006): Parameter 'diag' implicitly has an 'any' type.
       ...formattingDiagnostics.map((diag) => ({
         ...diag,
         filePath: issuePath,
@@ -150,6 +153,7 @@ export async function lintRepo(repoRoot, config, { fix }) {
       issueIdMap,
     );
     diagnostics.push(
+      // @ts-expect-error TS(7006): Parameter 'diag' implicitly has an 'any' type.
       ...relationDiagnostics.map((diag) => ({
         ...diag,
         filePath: path.join(issueDir, "relations.yml"),
@@ -158,6 +162,7 @@ export async function lintRepo(repoRoot, config, { fix }) {
 
     const attachmentDiagnostics = await validateAttachments(issueDir);
     diagnostics.push(
+      // @ts-expect-error TS(7006): Parameter 'diag' implicitly has an 'any' type.
       ...attachmentDiagnostics.map((diag) => ({
         ...diag,
         filePath: path.join(issueDir, "attachments.yml"),
@@ -180,7 +185,7 @@ export async function lintRepo(repoRoot, config, { fix }) {
   return diagnostics;
 }
 
-async function removeEmptyYaml(filePath, key) {
+async function removeEmptyYaml(filePath: $TSFixMe, key: $TSFixMe) {
   if (!(await fileExists(filePath))) {
     return;
   }
@@ -192,7 +197,7 @@ async function removeEmptyYaml(filePath, key) {
   }
 }
 
-function validateFrontMatter(frontMatter) {
+function validateFrontMatter(frontMatter: $TSFixMe) {
   const errors = [];
   const requiredFields = [
     "identifier",
@@ -234,8 +239,8 @@ function validateFrontMatter(frontMatter) {
   return errors;
 }
 
-function validateFrontMatterFormatting(frontMatter, rawYaml) {
-  const diagnostics = [];
+function validateFrontMatterFormatting(frontMatter: $TSFixMe, rawYaml: $TSFixMe) {
+  const diagnostics: $TSFixMe = [];
   if (!rawYaml) {
     return diagnostics;
   }
@@ -252,11 +257,11 @@ function validateFrontMatterFormatting(frontMatter, rawYaml) {
   return diagnostics;
 }
 
-function validateRegistryReferences(frontMatter, registries) {
+function validateRegistryReferences(frontMatter: $TSFixMe, registries: $TSFixMe) {
   const diagnostics = [];
-  const team = registries.teams.find((item) => item.id === frontMatter.teamId);
+  const team = registries.teams.find((item: $TSFixMe) => item.id === frontMatter.teamId);
   if (!team) {
-    const available = registries.teams.map((item) => item.id).join(", ");
+    const available = registries.teams.map((item: $TSFixMe) => item.id).join(", ");
     diagnostics.push({
       level: "error",
       field: "teamId",
@@ -270,10 +275,10 @@ function validateRegistryReferences(frontMatter, registries) {
     });
   }
   const state = registries.states.find(
-    (item) => item.id === frontMatter.stateId,
+    (item: $TSFixMe) => item.id === frontMatter.stateId,
   );
   if (!state) {
-    const available = registries.states.map((item) => item.id).join(", ");
+    const available = registries.states.map((item: $TSFixMe) => item.id).join(", ");
     diagnostics.push({
       level: "error",
       field: "stateId",
@@ -318,9 +323,9 @@ function validateRegistryReferences(frontMatter, registries) {
 
   const labelIds = frontMatter.labelIds ?? [];
   for (const labelId of labelIds) {
-    const label = registries.labels.find((item) => item.id === labelId);
+    const label = registries.labels.find((item: $TSFixMe) => item.id === labelId);
     if (!label) {
-      const available = registries.labels.map((item) => item.id).join(", ");
+      const available = registries.labels.map((item: $TSFixMe) => item.id).join(", ");
       diagnostics.push({
         level: "error",
         field: "labelIds",
@@ -340,15 +345,15 @@ function validateRegistryReferences(frontMatter, registries) {
   return diagnostics;
 }
 
-function validateLabelOrdering(frontMatter, labels) {
+function validateLabelOrdering(frontMatter: $TSFixMe, labels: $TSFixMe) {
   const diagnostics = [];
   const labelIds = frontMatter.labelIds ?? [];
   const labelNames = frontMatter.labelNames ?? [];
   const mappedNames = labelIds.map(
-    (id) => labels.find((item) => item.id === id)?.name ?? null,
+    (id: $TSFixMe) => labels.find((item: $TSFixMe) => item.id === id)?.name ?? null,
   );
   const hasMismatch = mappedNames.some(
-    (name, index) => name && labelNames[index] !== name,
+    (name: $TSFixMe, index: $TSFixMe) => name && labelNames[index] !== name,
   );
   if (hasMismatch) {
     diagnostics.push({
@@ -375,15 +380,15 @@ function validateLabelOrdering(frontMatter, labels) {
   return diagnostics;
 }
 
-function applyFixes(frontMatter, registries) {
+function applyFixes(frontMatter: $TSFixMe, registries: $TSFixMe) {
   let changed = false;
-  const team = registries.teams.find((item) => item.id === frontMatter.teamId);
+  const team = registries.teams.find((item: $TSFixMe) => item.id === frontMatter.teamId);
   if (team && frontMatter.teamKey !== team.key) {
     frontMatter.teamKey = team.key;
     changed = true;
   }
   const state = registries.states.find(
-    (item) => item.id === frontMatter.stateId,
+    (item: $TSFixMe) => item.id === frontMatter.stateId,
   );
   if (state && frontMatter.stateName !== state.name) {
     frontMatter.stateName = state.name;
@@ -392,12 +397,15 @@ function applyFixes(frontMatter, registries) {
 
   const labelIds = frontMatter.labelIds ?? [];
   const labelMap = new Map(
-    registries.labels.map((label) => [label.id, label.name]),
+    registries.labels.map((label: $TSFixMe) => [label.id, label.name]),
   );
-  const labels = labelIds.map((id) => ({ id, name: labelMap.get(id) || "" }));
-  const sorted = labels.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const sortedIds = sorted.map((label) => label.id);
-  const sortedNames = sorted.map((label) => label.name);
+  const labels = labelIds.map((id: $TSFixMe) => ({
+    id,
+    name: labelMap.get(id) || ""
+  }));
+  const sorted = labels.slice().sort((a: $TSFixMe, b: $TSFixMe) => a.name.localeCompare(b.name));
+  const sortedIds = sorted.map((label: $TSFixMe) => label.id);
+  const sortedNames = sorted.map((label: $TSFixMe) => label.name);
   if (frontMatter.labelNames?.join("::") !== sortedNames.join("::")) {
     frontMatter.labelNames = sortedNames;
     changed = true;
@@ -416,8 +424,8 @@ function applyFixes(frontMatter, registries) {
   return { frontMatter, changed };
 }
 
-async function validateRelations(issueDir, issueFolder, issueIdMap) {
-  const diagnostics = [];
+async function validateRelations(issueDir: $TSFixMe, issueFolder: $TSFixMe, issueIdMap: $TSFixMe) {
+  const diagnostics: $TSFixMe = [];
   const relationsPath = path.join(issueDir, "relations.yml");
   if (!(await fileExists(relationsPath))) {
     return diagnostics;
@@ -454,8 +462,8 @@ async function validateRelations(issueDir, issueFolder, issueIdMap) {
   return diagnostics;
 }
 
-async function validateAttachments(issueDir) {
-  const diagnostics = [];
+async function validateAttachments(issueDir: $TSFixMe) {
+  const diagnostics: $TSFixMe = [];
   const attachmentsPath = path.join(issueDir, "attachments.yml");
   if (!(await fileExists(attachmentsPath))) {
     return diagnostics;

@@ -2,7 +2,7 @@ import { parseYaml, stringifyYaml } from "./yaml.js";
 
 const FRONT_MATTER_BOUNDARY = "---";
 
-export function parseFrontMatter(markdown) {
+export function parseFrontMatter(markdown: $TSFixMe) {
   if (!markdown.startsWith(FRONT_MATTER_BOUNDARY)) {
     return { frontMatter: null, body: markdown, rawYaml: null };
   }
@@ -19,13 +19,13 @@ export function parseFrontMatter(markdown) {
   return { frontMatter, body, rawYaml: yamlBlock };
 }
 
-export function serializeFrontMatter(frontMatter, body) {
+export function serializeFrontMatter(frontMatter: $TSFixMe, body: $TSFixMe) {
   const yamlText = stringifyYaml(frontMatter);
   const normalizedBody = body.endsWith("\n") ? body : `${body}\n`;
   return `${FRONT_MATTER_BOUNDARY}\n${yamlText}${FRONT_MATTER_BOUNDARY}\n\n${normalizedBody}`;
 }
 
-function containsYamlComment(yamlBlock) {
+function containsYamlComment(yamlBlock: $TSFixMe) {
   const lines = yamlBlock.split("\n");
   for (const line of lines) {
     const trimmed = line.trim();

@@ -32,6 +32,7 @@ async function setupRepo() {
     path.join(registryDir, "issue-labels.yml"),
     "labels:\n  - id: label-1\n    name: bug\n",
   );
+
   return repoRoot;
 }
 

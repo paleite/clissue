@@ -7,7 +7,7 @@ import {
   buildRelation,
 } from "../domain/relations.js";
 
-export async function relationCommand(options) {
+export async function relationCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
@@ -25,18 +25,16 @@ export async function relationCommand(options) {
 
   if (options.remove) {
     const filtered = relations.filter(
-      (relation) =>
-        !(
-          relation.type === options.type &&
-          relation.relatedIssueId === relatedIssueId
-        ),
+      (relation: $TSFixMe) => !(
+        relation.type === options.type &&
+        relation.relatedIssueId === relatedIssueId
+      ),
     );
     await writeRelations(issueDir, filtered);
   } else {
     const exists = relations.some(
-      (relation) =>
-        relation.type === options.type &&
-        relation.relatedIssueId === relatedIssueId,
+      (relation: $TSFixMe) => relation.type === options.type &&
+      relation.relatedIssueId === relatedIssueId,
     );
     if (!exists) {
       relations.push(buildRelation({ type: options.type, relatedIssueId }));

@@ -3,7 +3,7 @@ import { loadConfig } from "../config.js";
 import { loadRegistries } from "../domain/registries.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 
-export async function stateCommand(options) {
+export async function stateCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
@@ -34,7 +34,7 @@ export async function stateCommand(options) {
   console.log(`Updated state for ${options.identifier} to ${state.name}`);
 }
 
-function listStates(registries) {
+function listStates(registries: $TSFixMe) {
   const sorted = [...registries.states].sort(
     (a, b) => (a.position ?? 0) - (b.position ?? 0),
   );
@@ -43,14 +43,12 @@ function listStates(registries) {
   }
 }
 
-function findState(registries, input, teamId) {
+function findState(registries: $TSFixMe, input: $TSFixMe, teamId: $TSFixMe) {
   const normalized = input.toLowerCase();
   const candidates = registries.states.filter(
-    (state) => state.teamId === teamId,
+    (state: $TSFixMe) => state.teamId === teamId,
   );
-  return (
-    candidates.find((state) => state.id === input) ||
-    candidates.find((state) => state.name.toLowerCase() === normalized) ||
-    null
-  );
+  return candidates.find((state: $TSFixMe) => state.id === input) ||
+  candidates.find((state: $TSFixMe) => state.name.toLowerCase() === normalized) ||
+  null;
 }

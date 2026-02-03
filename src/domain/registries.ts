@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { fileExists, readText, writeText, ensureDir } from "../utils/fs.js";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 
-export async function loadRegistries(repoRoot, config) {
+export async function loadRegistries(repoRoot: $TSFixMe, config: $TSFixMe) {
   const registryDir = path.join(repoRoot, config.registriesDir);
   const teamsPath = path.join(registryDir, "teams.yml");
   const statesPath = path.join(registryDir, "workflow-states.yml");
@@ -30,7 +30,7 @@ export async function loadRegistries(repoRoot, config) {
   };
 }
 
-async function readIfExists(filePath) {
+async function readIfExists(filePath: $TSFixMe) {
   if (!(await fileExists(filePath))) {
     return null;
   }
@@ -38,8 +38,8 @@ async function readIfExists(filePath) {
 }
 
 export async function ensureDefaultRegistries(
-  repoRoot,
-  config,
+  repoRoot: $TSFixMe,
+  config: $TSFixMe,
   teamInput = null,
 ) {
   const registryDir = path.join(repoRoot, config.registriesDir);
@@ -50,20 +50,20 @@ export async function ensureDefaultRegistries(
   const labelsPath = path.join(registryDir, "issue-labels.yml");
 
   if (!(await fileExists(teamsPath))) {
-    if (!teamInput || !teamInput.name || !teamInput.key) {
+    if (!teamInput || !(teamInput as $TSFixMe).name || !(teamInput as $TSFixMe).key) {
       throw new Error(
         "Team name and key required to initialize teams registry.",
       );
     }
     const teamsDoc = stringifyYaml({
-      teams: [
+    teams: [
         {
-          id: cryptoRandomId(),
-          key: teamInput.key,
-          name: teamInput.name,
+            id: cryptoRandomId(),
+            key: (teamInput as $TSFixMe).key,
+            name: (teamInput as $TSFixMe).name,
         },
-      ],
-    });
+    ],
+});
     await writeText(teamsPath, teamsDoc);
   }
 
@@ -135,7 +135,7 @@ export async function ensureDefaultRegistries(
   }
 }
 
-async function readPrimaryTeamId(teamsPath) {
+async function readPrimaryTeamId(teamsPath: $TSFixMe) {
   const raw = await readText(teamsPath);
   const data = parseYaml(raw);
   return data.teams?.[0]?.id ?? cryptoRandomId();

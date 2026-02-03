@@ -9,8 +9,8 @@ export async function runProviderWithRepair({
   schemaJson,
   maxRetries,
   dataDir,
-  validate,
-}) {
+  validate
+}: $TSFixMe) {
   if (!providerCommandTemplate || providerCommandTemplate.trim().length === 0) {
     return {
       reason: "providerCommandTemplate not configured",
@@ -81,7 +81,7 @@ export async function runProviderWithRepair({
   return { reason: lastError, stdout: lastStdout, stderr: lastStderr };
 }
 
-function truncate(value, maxLength = 500) {
+function truncate(value: $TSFixMe, maxLength = 500) {
   if (!value) {
     return "";
   }

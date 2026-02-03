@@ -15,13 +15,14 @@ export async function initCommand(options = {}) {
   if (!(await fileExists(teamsPath))) {
     teamInput = await resolveTeamInfo(options);
   }
+  // @ts-expect-error TS(2345): Argument of type '{ name: any; key: any; } | null'... Remove this comment to see the full error message
   await ensureDefaultRegistries(repoRoot, config, teamInput);
   await ensureDir(path.join(repoRoot, config.dataDir));
   await ensureDir(path.join(repoRoot, config.issuesDir));
   console.log("Initialized issue-as-code config and registries.");
 }
 
-async function resolveTeamInfo(options) {
+async function resolveTeamInfo(options: $TSFixMe) {
   const nameInput =
     typeof options.teamName === "string" ? options.teamName.trim() : "";
   const keyInput =
@@ -35,13 +36,12 @@ async function resolveTeamInfo(options) {
   });
 }
 
-async function promptTeamInfo(seed) {
+async function promptTeamInfo(seed: $TSFixMe) {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
-  const ask = (question) =>
-    new Promise((resolve) => rl.question(question, resolve));
+  const ask = (question: $TSFixMe) => new Promise((resolve) => rl.question(question, resolve));
   let name = seed?.name ? String(seed.name).trim() : "";
   if (!name) {
     name = String(await ask("Team name: ")).trim();
@@ -70,7 +70,7 @@ async function promptTeamInfo(seed) {
   return validateTeamInfo(name, key);
 }
 
-function validateTeamInfo(name, key) {
+function validateTeamInfo(name: $TSFixMe, key: $TSFixMe) {
   const nameSchema = z.string().min(1, "Team name is required.");
   const keySchema = z
     .string()

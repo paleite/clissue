@@ -3,7 +3,7 @@ import { loadConfig } from "../config.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 import { getPriorityName, listPriorities } from "../domain/priority.js";
 
-export async function priorityCommand(options) {
+export async function priorityCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
 

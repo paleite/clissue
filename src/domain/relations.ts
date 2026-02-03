@@ -4,7 +4,7 @@ import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { readText, writeText, fileExists } from "../utils/fs.js";
 import fs from "fs/promises";
 
-export async function readRelations(issueDir) {
+export async function readRelations(issueDir: $TSFixMe) {
   const relationsPath = path.join(issueDir, "relations.yml");
   if (!(await fileExists(relationsPath))) {
     return { relations: [] };
@@ -14,7 +14,7 @@ export async function readRelations(issueDir) {
   return { relations: parsed.relations ?? [] };
 }
 
-export async function writeRelations(issueDir, relations) {
+export async function writeRelations(issueDir: $TSFixMe, relations: $TSFixMe) {
   const relationsPath = path.join(issueDir, "relations.yml");
   if (!relations || relations.length === 0) {
     if (await fileExists(relationsPath)) {
@@ -26,7 +26,10 @@ export async function writeRelations(issueDir, relations) {
   await writeText(relationsPath, content);
 }
 
-export function buildRelation({ type, relatedIssueId }) {
+export function buildRelation({
+  type,
+  relatedIssueId
+}: $TSFixMe) {
   return {
     relationId: crypto.randomUUID(),
     type,

@@ -19,7 +19,7 @@ export const DEFAULT_CONFIG = {
   },
 };
 
-export async function loadConfig(repoRoot) {
+export async function loadConfig(repoRoot: $TSFixMe) {
   const configPath = path.join(repoRoot, "issue-as-code.config.json");
   if (!(await fileExists(configPath))) {
     return { config: DEFAULT_CONFIG, configPath };
@@ -39,7 +39,7 @@ export async function loadConfig(repoRoot) {
   };
 }
 
-export async function writeDefaultConfig(repoRoot) {
+export async function writeDefaultConfig(repoRoot: $TSFixMe) {
   const configPath = path.join(repoRoot, "issue-as-code.config.json");
   if (await fileExists(configPath)) {
     return configPath;

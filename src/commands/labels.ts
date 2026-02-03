@@ -3,7 +3,7 @@ import { loadConfig } from "../config.js";
 import { loadRegistries } from "../domain/registries.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 
-export async function labelsCommand(options) {
+export async function labelsCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
@@ -22,9 +22,9 @@ export async function labelsCommand(options) {
 
   const labelInputs = options.labels
     .split(",")
-    .map((item) => item.trim())
+    .map((item: $TSFixMe) => item.trim())
     .filter(Boolean);
-  const labelIds = [];
+  const labelIds: $TSFixMe = [];
   const labelNames = [];
   for (const labelInput of labelInputs) {
     const label = findLabel(registries, labelInput);
@@ -48,7 +48,7 @@ export async function labelsCommand(options) {
   console.log(`Updated labels for ${options.identifier}`);
 }
 
-function listLabels(registries) {
+function listLabels(registries: $TSFixMe) {
   const sorted = [...registries.labels].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -57,13 +57,11 @@ function listLabels(registries) {
   }
 }
 
-function findLabel(registries, input) {
+function findLabel(registries: $TSFixMe, input: $TSFixMe) {
   const normalized = input.toLowerCase();
-  return (
-    registries.labels.find((label) => label.id === input) ||
-    registries.labels.find(
-      (label) => label.name.toLowerCase() === normalized,
-    ) ||
-    null
-  );
+  return registries.labels.find((label: $TSFixMe) => label.id === input) ||
+  registries.labels.find(
+    (label: $TSFixMe) => label.name.toLowerCase() === normalized,
+  ) ||
+  null;
 }

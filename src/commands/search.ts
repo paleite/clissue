@@ -4,7 +4,7 @@ import { fileExists, readDirNames } from "../utils/fs.js";
 import { searchProjection, projectionPath } from "../domain/projection.js";
 import { readIssue } from "../domain/issue.js";
 
-export async function searchCommand(options) {
+export async function searchCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const dbPath = projectionPath(repoRoot, config);
@@ -25,7 +25,7 @@ export async function searchCommand(options) {
   }
 }
 
-async function fallbackSearch(repoRoot, config, query) {
+async function fallbackSearch(repoRoot: $TSFixMe, config: $TSFixMe, query: $TSFixMe) {
   const issuesDir = path.join(repoRoot, config.issuesDir);
   const issueFolders = (await readDirNames(issuesDir)).filter(
     (dir) => dir !== "registry",
@@ -47,7 +47,7 @@ async function fallbackSearch(repoRoot, config, query) {
   return matches;
 }
 
-function extractTitle(body) {
+function extractTitle(body: $TSFixMe) {
   const match = body.match(/^#\s+(.+)$/m);
   return match ? match[1].trim() : null;
 }

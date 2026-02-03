@@ -11,7 +11,7 @@ async function setupRepo() {
   const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "issue-as-code-"));
   await writeText(
     path.join(repoRoot, "issue-as-code.config.json"),
-    JSON.stringify(
+    `${JSON.stringify(
       {
         providerCommandTemplate: "",
         maximumProviderRetries: 1,
@@ -22,7 +22,7 @@ async function setupRepo() {
       },
       null,
       2,
-    ) + "\n",
+    )  }\n`,
   );
 
   const registryDir = path.join(repoRoot, "issues/registry");
@@ -39,6 +39,7 @@ async function setupRepo() {
     path.join(registryDir, "issue-labels.yml"),
     "labels:\n  - id: label-1\n    name: bug\n  - id: label-2\n    name: ui\n",
   );
+
   return repoRoot;
 }
 

@@ -9,7 +9,7 @@ import {
 } from "../domain/attachments.js";
 import { nowIso } from "../utils/fs.js";
 
-export async function attachCommand(options) {
+export async function attachCommand(options: $TSFixMe) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);

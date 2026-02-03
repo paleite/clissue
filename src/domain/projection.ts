@@ -1,4 +1,5 @@
 import path from "path";
+// @ts-expect-error TS(7016): Could not find a declaration file for module 'sql.... Remove this comment to see the full error message
 import initSqlJs from "sql.js";
 import {
   readDirNames,
@@ -12,7 +13,7 @@ import { loadRegistries } from "./registries.js";
 import { readAttachments } from "./attachments.js";
 import { readRelations } from "./relations.js";
 
-let sqlPromise = null;
+let sqlPromise: $TSFixMe = null;
 
 async function getSql() {
   if (!sqlPromise) {
@@ -21,11 +22,11 @@ async function getSql() {
   return sqlPromise;
 }
 
-export function projectionPath(repoRoot, config) {
+export function projectionPath(repoRoot: $TSFixMe, config: $TSFixMe) {
   return path.join(repoRoot, config.dataDir, "issue-as-code.sqlite");
 }
 
-export async function rebuildProjection(repoRoot, config) {
+export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
   const dbPath = projectionPath(repoRoot, config);
   await ensureDir(path.dirname(dbPath));
   const SQL = await getSql();
@@ -210,17 +211,19 @@ export async function rebuildProjection(repoRoot, config) {
   }
 
   const data = db.export();
+  // @ts-expect-error TS(2345): Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
   await writeText(dbPath, Buffer.from(data), null);
   db.close();
   return dbPath;
 }
 
-export async function searchProjection(repoRoot, config, query) {
+export async function searchProjection(repoRoot: $TSFixMe, config: $TSFixMe, query: $TSFixMe) {
   const dbPath = projectionPath(repoRoot, config);
   if (!(await fileExists(dbPath))) {
     return [];
   }
   const SQL = await getSql();
+  // @ts-expect-error TS(2345): Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
   const file = await readText(dbPath, null);
   const data = Buffer.from(file);
   const db = new SQL.Database(new Uint8Array(data));
@@ -256,12 +259,12 @@ export async function searchProjection(repoRoot, config, query) {
   return results;
 }
 
-function extractTitle(body) {
+function extractTitle(body: $TSFixMe) {
   const match = body.match(/^#\s+(.+)$/m);
   return match ? match[1].trim() : null;
 }
 
-function tryCreateFts(db) {
+function tryCreateFts(db: $TSFixMe) {
   try {
     db.exec(
       "CREATE VIRTUAL TABLE issues_fts USING fts5(identifier, title, description, content='issues', content_rowid='rowid');",
@@ -272,7 +275,7 @@ function tryCreateFts(db) {
   }
 }
 
-function hasFtsTable(db) {
+function hasFtsTable(db: $TSFixMe) {
   const res = db.exec(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='issues_fts';",
   );

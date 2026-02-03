@@ -30,7 +30,7 @@ const FRONT_MATTER_KEY_ORDER = [
   "updatedAt",
 ];
 
-export async function readIssue(issueDir) {
+export async function readIssue(issueDir: $TSFixMe) {
   const issuePath = path.join(issueDir, "issue.md");
   const raw = await readText(issuePath);
   const { frontMatter, body, rawYaml } = parseFrontMatter(raw);
@@ -50,8 +50,8 @@ export function createIssueFrontMatter({
   priority,
   priorityName,
   createdAt,
-  updatedAt,
-}) {
+  updatedAt
+}: $TSFixMe) {
   const frontMatter = {
     identifier,
     title,
@@ -70,22 +70,24 @@ export function createIssueFrontMatter({
   return orderedFrontMatter(frontMatter);
 }
 
-export function orderedFrontMatter(frontMatter) {
+export function orderedFrontMatter(frontMatter: $TSFixMe) {
   const ordered = {};
   for (const key of FRONT_MATTER_KEY_ORDER) {
     if (Object.prototype.hasOwnProperty.call(frontMatter, key)) {
+      // @ts-expect-error TS(7053): Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
       ordered[key] = frontMatter[key];
     }
   }
   for (const key of Object.keys(frontMatter)) {
     if (!Object.prototype.hasOwnProperty.call(ordered, key)) {
+      // @ts-expect-error TS(7053): Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
       ordered[key] = frontMatter[key];
     }
   }
   return ordered;
 }
 
-export async function writeIssueFile(issueDir, frontMatter, body) {
+export async function writeIssueFile(issueDir: $TSFixMe, frontMatter: $TSFixMe, body: $TSFixMe) {
   const issuePath = path.join(issueDir, "issue.md");
   const content = serializeFrontMatter(orderedFrontMatter(frontMatter), body);
   await writeText(issuePath, content);
@@ -95,11 +97,11 @@ export function newIssueId() {
   return crypto.randomUUID();
 }
 
-export function validateIdentifier(identifier) {
+export function validateIdentifier(identifier: $TSFixMe) {
   return IDENTIFIER_REGEX.test(identifier);
 }
 
-export async function nextIssueNumber(issuesDir, teamKey) {
+export async function nextIssueNumber(issuesDir: $TSFixMe, teamKey: $TSFixMe) {
   const dirs = await readDirNames(issuesDir);
   let max = 0;
   for (const dir of dirs) {
@@ -123,11 +125,14 @@ export function ensureAttachmentsFileContent() {
   return "attachments: []\n";
 }
 
-export async function ensureIssueFolder(issueDir) {
+export async function ensureIssueFolder(issueDir: $TSFixMe) {
   await ensureDir(issueDir);
 }
 
-export function ensureIssueBodyTemplate({ descriptionMarkdown, codePointers }) {
+export function ensureIssueBodyTemplate({
+  descriptionMarkdown,
+  codePointers
+}: $TSFixMe) {
   if (descriptionMarkdown && descriptionMarkdown.trim()) {
     return appendCodePointers(descriptionMarkdown, codePointers);
   }
@@ -135,7 +140,7 @@ export function ensureIssueBodyTemplate({ descriptionMarkdown, codePointers }) {
   return `## Problem\n\n## Expected\n\n## Repro\n\n## Notes\n\n${pointersSection}`;
 }
 
-export function appendCodePointers(body, codePointers) {
+export function appendCodePointers(body: $TSFixMe, codePointers: $TSFixMe) {
   if (!codePointers || codePointers.length === 0) {
     return body;
   }
@@ -146,17 +151,17 @@ export function appendCodePointers(body, codePointers) {
   return `${body}\n\n${pointersSection}`;
 }
 
-function formatCodePointers(codePointers) {
+function formatCodePointers(codePointers: $TSFixMe) {
   if (!codePointers || codePointers.length === 0) {
     return "## Code pointers\n";
   }
   const lines = codePointers.map(
-    (pointer) => `- ${formatCodePointer(pointer)}`,
+    (pointer: $TSFixMe) => `- ${formatCodePointer(pointer)}`,
   );
   return `## Code pointers\n\n${lines.join("\n")}\n`;
 }
 
-function formatCodePointer(pointer) {
+function formatCodePointer(pointer: $TSFixMe) {
   if (typeof pointer === "string") {
     return pointer;
   }
@@ -172,11 +177,11 @@ function formatCodePointer(pointer) {
   return `${pointer.path}${range}${note}`;
 }
 
-export function touchUpdatedAt(frontMatter) {
+export function touchUpdatedAt(frontMatter: $TSFixMe) {
   return { ...frontMatter, updatedAt: nowIso() };
 }
 
-export function isScalarOrScalarArray(value) {
+export function isScalarOrScalarArray(value: $TSFixMe) {
   if (value === null) {
     return true;
   }

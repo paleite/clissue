@@ -28,7 +28,7 @@ export async function listCommand() {
   }
 }
 
-function extractTitle(body) {
+function extractTitle(body: $TSFixMe) {
   const match = body.match(/^#\s+(.+)$/m);
   return match ? match[1].trim() : null;
 }
