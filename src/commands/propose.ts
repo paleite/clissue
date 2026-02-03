@@ -1,14 +1,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import readline from "readline";
+import readline from "node:readline";
 import { z } from "zod";
-import { loadConfig } from "../config.js";
+import { loadConfig, type Config } from "../config.js";
 import { loadRegistries } from "../domain/registries.js";
 import { runProviderWithRepair } from "../utils/provider.js";
 import {
   createIssueFrontMatter,
   ensureIssueBodyTemplate,
   ensureIssueFolder,
+  type IssueFrontMatter,
   newIssueId,
   nextIssueNumber,
   writeIssueFile,
@@ -51,7 +52,28 @@ const proposeSchema = z.object({
     .default([]),
 });
 
-function buildProposalSchemaJson(config: $TSFixMe) {
+type ProposePayload = z.infer<typeof proposeSchema>;
+
+type ProposeOptions = {
+  input?: string;
+  file?: string;
+  accept?: boolean;
+};
+
+type ProposalPreviewInput = {
+  identifier: string;
+  title: string;
+  teamKey: string;
+  stateName: string;
+  labelNames: string[];
+  priority: number;
+  draftDir: string;
+  body: string;
+};
+
+type ValidationResult = { ok: true } | { ok: false; error: string };
+
+function buildProposalSchemaJson(config: Config) {
   const minimum = config.minimumProposal || {};
   return {
     type: "object",
@@ -108,7 +130,7 @@ function buildProposalSchemaJson(config: $TSFixMe) {
   };
 }
 
-export async function proposeCommand(options: $TSFixMe) {
+export async function proposeCommand(options: ProposeOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
@@ -136,7 +158,7 @@ export async function proposeCommand(options: $TSFixMe) {
     schemaJson: buildProposalSchemaJson(config),
     maxRetries: config.maximumProviderRetries,
     dataDir: path.join(repoRoot, config.dataDir),
-    validate: (payload: $TSFixMe) => validateProposalPayload(payload, config),
+    validate: (payload) => validateProposalPayload(payload, config),
   });
 
   if ("reason" in providerResult) {
@@ -157,20 +179,16 @@ export async function proposeCommand(options: $TSFixMe) {
     throw new Error("Provider returned invalid payload after retries.");
   }
   enforceMinimums(config, proposal);
-  const team = registries.teams.find(
-    (item: $TSFixMe) => item.id === proposal.teamId,
-  );
+  const team = registries.teams.find((item) => item.id === proposal.teamId);
   if (!team || team.key !== proposal.teamKey) {
     throw new Error("Proposed team does not match registries");
   }
-  const state = registries.states.find(
-    (item: $TSFixMe) => item.id === proposal.stateId,
-  );
+  const state = registries.states.find((item) => item.id === proposal.stateId);
   if (!state || state.teamId !== team.id) {
     throw new Error("Proposed state does not belong to team");
   }
   for (const labelId of proposal.labelIds) {
-    if (!registries.labels.find((item: $TSFixMe) => item.id === labelId)) {
+    if (!registries.labels.some((item) => item.id === labelId)) {
       throw new Error(`Unknown labelId in proposal: ${labelId}`);
     }
   }
@@ -183,8 +201,7 @@ export async function proposeCommand(options: $TSFixMe) {
   const now = nowIso();
   const labelPairs = proposal.labelIds.map((id) => ({
     id,
-    name:
-      registries.labels.find((label: $TSFixMe) => label.id === id)?.name ?? "",
+    name: registries.labels.find((label) => label.id === id)?.name ?? "",
   }));
   const sortedLabels = labelPairs
     .slice()
@@ -236,7 +253,12 @@ export async function proposeCommand(options: $TSFixMe) {
 
   await ensureIssueFolder(issueDir);
   await writeIssueFile(issueDir, frontMatter, body);
-  await updateIdMap(repoRoot, config, identifier, (frontMatter as $TSFixMe).id);
+  await updateIdMap(
+    repoRoot,
+    config,
+    identifier,
+    (frontMatter as IssueFrontMatter).id as string,
+  );
 
   console.log(`Created ${identifier}`);
   console.log(`Stored at ${path.join(issueDir, "issue.md")}`);
@@ -251,7 +273,7 @@ function renderProposalPreview({
   priority,
   draftDir,
   body,
-}: $TSFixMe) {
+}: ProposalPreviewInput) {
   const labels = labelNames.length > 0 ? labelNames.join(", ") : "(none)";
   console.log("");
   console.log(`Proposal ${identifier}`);
@@ -266,7 +288,7 @@ function renderProposalPreview({
   console.log("");
 }
 
-function enforceMinimums(config: $TSFixMe, proposal: $TSFixMe) {
+function enforceMinimums(config: Config, proposal: ProposePayload) {
   const minimum = config.minimumProposal || {};
   if (
     minimum.minimumDescriptionCharacters &&
@@ -293,24 +315,24 @@ function enforceMinimums(config: $TSFixMe, proposal: $TSFixMe) {
     );
   }
   const shortAc = proposal.acceptanceCriteria.find(
-    (item: $TSFixMe) => item.trim().length < 6,
+    (item) => item.trim().length < 6,
   );
   if (shortAc) {
     throw new Error("Acceptance criteria items must be at least 6 characters.");
   }
   const shortDod = proposal.definitionOfDone.find(
-    (item: $TSFixMe) => item.trim().length < 6,
+    (item) => item.trim().length < 6,
   );
   if (shortDod) {
     throw new Error("Definition of done items must be at least 6 characters.");
   }
-  const placeholderAc = proposal.acceptanceCriteria.find((item: $TSFixMe) =>
+  const placeholderAc = proposal.acceptanceCriteria.find((item) =>
     /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
   if (placeholderAc) {
     throw new Error("Acceptance criteria contains placeholder text.");
   }
-  const placeholderDod = proposal.definitionOfDone.find((item: $TSFixMe) =>
+  const placeholderDod = proposal.definitionOfDone.find((item) =>
     /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
   if (placeholderDod) {
@@ -318,17 +340,17 @@ function enforceMinimums(config: $TSFixMe, proposal: $TSFixMe) {
   }
 }
 
-function buildDescriptionMarkdown(config: $TSFixMe, proposal: $TSFixMe) {
+function buildDescriptionMarkdown(config: Config, proposal: ProposePayload) {
   const template = config.proposalTemplateMarkdown;
   const base = (proposal.descriptionMarkdown || "").trim();
   if (!base) {
     return template || "";
   }
   const acceptance = proposal.acceptanceCriteria
-    .map((item: $TSFixMe) => `- [ ] ${item}`)
+    .map((item) => `- [ ] ${item}`)
     .join("\n");
   const definition = proposal.definitionOfDone
-    .map((item: $TSFixMe) => `- [ ] ${item}`)
+    .map((item) => `- [ ] ${item}`)
     .join("\n");
   let result = base;
   if (!/##\\s+Acceptance criteria/i.test(result)) {
@@ -340,11 +362,11 @@ function buildDescriptionMarkdown(config: $TSFixMe, proposal: $TSFixMe) {
   return result.trimEnd();
 }
 
-function mergeSections(base: $TSFixMe, override: $TSFixMe) {
+function mergeSections(base: string, override: string): string {
   const sectionRegex = /^##\\s+(.+)$/gm;
-  const sections = new Map();
+  const sections = new Map<string, string>();
   let match;
-  let currentTitle = null;
+  let currentTitle: string | null = null;
   let lastIndex = 0;
 
   while ((match = sectionRegex.exec(override)) !== null) {
@@ -372,7 +394,10 @@ function mergeSections(base: $TSFixMe, override: $TSFixMe) {
   return result;
 }
 
-function validateProposalPayload(payload: $TSFixMe, config: $TSFixMe) {
+function validateProposalPayload(
+  payload: unknown,
+  config: Config,
+): ValidationResult {
   const result = proposeSchema.safeParse(payload);
   if (!result.success) {
     return { ok: false, error: result.error.message };
@@ -407,8 +432,8 @@ function validateProposalPayload(payload: $TSFixMe, config: $TSFixMe) {
   return { ok: true };
 }
 
-function findEmptySections(markdown: $TSFixMe, headings: $TSFixMe) {
-  const missing = [];
+function findEmptySections(markdown: string, headings: string[]): string[] {
+  const missing: string[] = [];
   for (const heading of headings) {
     const content = extractSection(markdown, heading);
     if (!content || content.replace(/\s+/g, " ").trim().length < 10) {
@@ -418,27 +443,27 @@ function findEmptySections(markdown: $TSFixMe, headings: $TSFixMe) {
   return missing;
 }
 
-function extractSection(markdown: $TSFixMe, heading: $TSFixMe) {
+function extractSection(markdown: string, heading: string): string {
   const pattern = new RegExp(
-    `^##\\s+${escapeRegex(heading)}\\s*\\n([\\s\\S]*?)(?=^##\\s+|\\n#\\s+|$)`,
+    String.raw`^##\s+${escapeRegex(heading)}\s*\n([\s\S]*?)(?=^##\s+|\n#\s+|$)`,
     "mi",
   );
   const match = markdown.match(pattern);
   if (!match) {
     return "";
   }
-  return match[1].trim();
+  return match?.[1]?.trim() ?? "";
 }
 
-function escapeRegex(value: $TSFixMe) {
+function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
 }
 
 function replaceSectionBlock(
-  markdown: $TSFixMe,
-  heading: $TSFixMe,
-  content: $TSFixMe,
-) {
+  markdown: string,
+  heading: string,
+  content: string,
+): string {
   const pattern = new RegExp(
     `^##\\s+${escapeRegex(heading)}\\s*\\n[\\s\\S]*?(?=^##\\s+|\\n#\\s+|$)`,
     "mi",
@@ -449,18 +474,18 @@ function replaceSectionBlock(
   return markdown.replace(pattern, `## ${heading}\\n\\n${content}\\n`);
 }
 
-function containsPlaceholder(text: $TSFixMe) {
+function containsPlaceholder(text: string): boolean {
   return /\[PLACEHOLDER FOR AGENTS:/i.test(text);
 }
 
-function templateHasPlaceholders(template: $TSFixMe) {
+function templateHasPlaceholders(template?: string | null): boolean {
   if (!template) {
     return false;
   }
   return /\[PLACEHOLDER FOR AGENTS:/i.test(template);
 }
 
-async function resolveInput(options: $TSFixMe) {
+async function resolveInput(options: ProposeOptions): Promise<string> {
   if (options.input) {
     return options.input;
   }
@@ -470,14 +495,17 @@ async function resolveInput(options: $TSFixMe) {
   if (process.stdin.isTTY) {
     return "";
   }
-  const chunks = [];
+  const chunks: Uint8Array[] = [];
   for await (const chunk of process.stdin) {
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function promptAccept(identifier: $TSFixMe, title: $TSFixMe) {
+async function promptAccept(
+  identifier: string,
+  title: string,
+): Promise<boolean> {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -490,18 +518,17 @@ async function promptAccept(identifier: $TSFixMe, title: $TSFixMe) {
 }
 
 async function updateIdMap(
-  repoRoot: $TSFixMe,
-  config: $TSFixMe,
-  identifier: $TSFixMe,
-  issueId: $TSFixMe,
-) {
+  repoRoot: string,
+  config: Config,
+  identifier: string,
+  issueId: string,
+): Promise<void> {
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   await ensureDir(path.dirname(idMapPath));
-  let current = {};
+  let current: Record<string, string> = {};
   if (await fileExists(idMapPath)) {
     current = JSON.parse(await readText(idMapPath));
   }
-  // @ts-expect-error TS(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
   current[identifier] = issueId;
   await writeText(idMapPath, `${JSON.stringify(current, null, 2)}\n`);
 }

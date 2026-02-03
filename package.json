@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "format": "prettier --write .",
+    "lint:eslint": "eslint .",
     "lint": "pnpm build && node dist/src/cli.js lint",
     "lint:fix": "pnpm build && node dist/src/cli.js lint --fix",
     "test": "vitest run",
@@ -24,11 +25,16 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.2",
     "@tsconfig/strictest": "^2.0.8",
     "@types/node": "^22",
     "@types/sql.js": "^1.4.9",
+    "eslint": "^9.39.2",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-vitest": "^0.5.4",
     "prettier": "^3.8.1",
     "typescript": "5.9.3",
+    "typescript-eslint": "^8.54.0",
     "vitest": "^2.1.1"
   },
   "pnpm": {}
