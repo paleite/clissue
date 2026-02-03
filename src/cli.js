@@ -13,7 +13,7 @@ import { rebuildCommand } from "./commands/rebuild.js";
 import { stateCommand } from "./commands/state.js";
 import { labelsCommand } from "./commands/labels.js";
 import { priorityCommand } from "./commands/priority.js";
-import { instructionsCommand } from "./commands/instructions.js";
+import { skillCommand } from "./commands/skill.js";
 
 const program = new Command();
 
@@ -115,9 +115,8 @@ program
   .action(priorityCommand);
 
 program
-  .command("instructions")
-  .description("Show LLM instructions (summary by default)")
-  .option("--full", "Show full instructions")
-  .action(instructionsCommand);
+  .command("skill")
+  .description("Show the Issue-as-Code skill")
+  .action(skillCommand);
 
 program.parse();
