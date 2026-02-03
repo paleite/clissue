@@ -131,7 +131,7 @@ export async function lintRepo(
     diagnostics.push(
       ...formattingDiagnostics.map((diag: $TSFixMe) => ({
         ...diag,
-        filePath: issuePath
+        filePath: issuePath,
       })),
     );
 
@@ -156,7 +156,7 @@ export async function lintRepo(
     diagnostics.push(
       ...relationDiagnostics.map((diag: $TSFixMe) => ({
         ...diag,
-        filePath: path.join(issueDir, "relations.yml")
+        filePath: path.join(issueDir, "relations.yml"),
       })),
     );
 
@@ -164,7 +164,7 @@ export async function lintRepo(
     diagnostics.push(
       ...attachmentDiagnostics.map((diag: $TSFixMe) => ({
         ...diag,
-        filePath: path.join(issueDir, "attachments.yml")
+        filePath: path.join(issueDir, "attachments.yml"),
       })),
     );
 
