@@ -1,5 +1,5 @@
 import path from "node:path";
-import readline from "readline";
+import readline from "node:readline";
 import { z } from "zod";
 import { writeDefaultConfig, loadConfig } from "../config.js";
 import {
@@ -67,7 +67,7 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
   }
   const suggested =
     name
-      .replace(/[^A-Za-z]/g, "")
+      .replaceAll(/[^A-Za-z]/g, "")
       .slice(0, 3)
       .toUpperCase() || "A";
   let key =

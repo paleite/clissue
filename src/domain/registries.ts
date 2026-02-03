@@ -1,5 +1,5 @@
 import path from "node:path";
-import crypto from "crypto";
+import crypto from "node:crypto";
 import type { Config } from "../config.js";
 import { fileExists, readText, writeText, ensureDir } from "../utils/fs.js";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
@@ -41,7 +41,7 @@ export type Registries = {
 
 export async function loadRegistries(
   repoRoot: string,
-  config: Config,
+  config: Pick<Config, "registriesDir">,
 ): Promise<Registries> {
   const registryDir = path.join(repoRoot, config.registriesDir);
   const teamsPath = path.join(registryDir, "teams.yml");

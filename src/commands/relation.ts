@@ -5,7 +5,6 @@ import {
   readRelations,
   writeRelations,
   buildRelation,
-  type IssueRelation,
 } from "../domain/relations.js";
 
 type RelationOptions = {
@@ -32,7 +31,7 @@ export async function relationCommand(options: RelationOptions) {
   const relatedIssueId = (relatedIssue.frontMatter as { id: string }).id;
 
   if (options.remove) {
-    const filtered = (relations as IssueRelation[]).filter(
+    const filtered = relations.filter(
       (relation) =>
         !(
           relation.type === options.type &&
@@ -41,7 +40,7 @@ export async function relationCommand(options: RelationOptions) {
     );
     await writeRelations(issueDir, filtered);
   } else {
-    const exists = (relations as IssueRelation[]).some(
+    const exists = relations.some(
       (relation) =>
         relation.type === options.type &&
         relation.relatedIssueId === relatedIssueId,

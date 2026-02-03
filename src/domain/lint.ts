@@ -1,30 +1,53 @@
 import path from "node:path";
-import { loadRegistries } from "./registries.js";
+import { loadRegistries, type Registries } from "./registries.js";
 import {
   readIssue,
   orderedFrontMatter,
   writeIssueFile,
   isScalarOrScalarArray,
   touchUpdatedAt,
+  type IssueFrontMatter,
 } from "./issue.js";
 import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
 import fs from "node:fs/promises";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
 import { getPriorityName } from "./priority.js";
+import type { Config } from "../config.js";
+import type { IssueRelation } from "./relations.js";
+import type { Attachment } from "./attachments.js";
+
+type DiagnosticLevel = "error" | "warning";
+
+type Diagnostic = {
+  level: DiagnosticLevel;
+  message: string;
+  filePath: string;
+  field: string;
+};
+
+type DiagnosticBase = Omit<Diagnostic, "filePath">;
+
+type LintOptions = {
+  fix?: boolean;
+};
+
+type LintConfig = Pick<Config, "dataDir" | "registriesDir" | "issuesDir">;
+
+type RegistryLists = Pick<Registries, "teams" | "states" | "labels">;
 
 export async function lintRepo(
-  repoRoot: $TSFixMe,
-  config: $TSFixMe,
-  { fix }: $TSFixMe,
-) {
-  const diagnostics = [];
+  repoRoot: string,
+  config: LintConfig,
+  { fix }: LintOptions,
+): Promise<Diagnostic[]> {
+  const diagnostics: Diagnostic[] = [];
   const { teams, states, labels } = await loadRegistries(repoRoot, config);
   const issuesDir = path.join(repoRoot, config.issuesDir);
   const issueDirs = (await readDirNames(issuesDir)).filter(
     (dir) => dir !== "registry",
   );
-  const issueIdMap = new Map();
+  const issueIdMap = new Map<string, string>();
   for (const issueFolder of issueDirs) {
     const issueDir = path.join(issuesDir, issueFolder);
     const issuePath = path.join(issueDir, "issue.md");
@@ -41,10 +64,10 @@ export async function lintRepo(
     }
   }
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
-  const priorIdMap = (await fileExists(idMapPath))
+  const priorIdMap: Record<string, string> = (await fileExists(idMapPath))
     ? JSON.parse(await readText(idMapPath))
     : {};
-  const updatedIdMap = { ...priorIdMap };
+  const updatedIdMap: Record<string, string> = { ...priorIdMap };
 
   for (const issueFolder of issueDirs) {
     const issueDir = path.join(issuesDir, issueFolder);
@@ -129,7 +152,7 @@ export async function lintRepo(
       rawYaml,
     );
     diagnostics.push(
-      ...formattingDiagnostics.map((diag: $TSFixMe) => ({
+      ...formattingDiagnostics.map((diag) => ({
         ...diag,
         filePath: issuePath,
       })),
@@ -154,7 +177,7 @@ export async function lintRepo(
       issueIdMap,
     );
     diagnostics.push(
-      ...relationDiagnostics.map((diag: $TSFixMe) => ({
+      ...relationDiagnostics.map((diag) => ({
         ...diag,
         filePath: path.join(issueDir, "relations.yml"),
       })),
@@ -162,7 +185,7 @@ export async function lintRepo(
 
     const attachmentDiagnostics = await validateAttachments(issueDir);
     diagnostics.push(
-      ...attachmentDiagnostics.map((diag: $TSFixMe) => ({
+      ...attachmentDiagnostics.map((diag) => ({
         ...diag,
         filePath: path.join(issueDir, "attachments.yml"),
       })),
@@ -184,20 +207,20 @@ export async function lintRepo(
   return diagnostics;
 }
 
-async function removeEmptyYaml(filePath: $TSFixMe, key: $TSFixMe) {
+async function removeEmptyYaml(filePath: string, key: string): Promise<void> {
   if (!(await fileExists(filePath))) {
     return;
   }
   const raw = await readText(filePath);
-  const parsed = parseYaml(raw) || {};
+  const parsed = parseYaml<Record<string, unknown>>(raw) || {};
   const value = parsed[key];
   if (Array.isArray(value) && value.length === 0) {
     await fs.unlink(filePath);
   }
 }
 
-function validateFrontMatter(frontMatter: $TSFixMe) {
-  const errors = [];
+function validateFrontMatter(frontMatter: IssueFrontMatter) {
+  const errors: Array<{ field: string; message: string }> = [];
   const requiredFields = [
     "identifier",
     "title",
@@ -239,10 +262,10 @@ function validateFrontMatter(frontMatter: $TSFixMe) {
 }
 
 function validateFrontMatterFormatting(
-  frontMatter: $TSFixMe,
-  rawYaml: $TSFixMe,
-) {
-  const diagnostics: $TSFixMe = [];
+  frontMatter: IssueFrontMatter,
+  rawYaml: string | null,
+): DiagnosticBase[] {
+  const diagnostics: DiagnosticBase[] = [];
   if (!rawYaml) {
     return diagnostics;
   }
@@ -260,17 +283,13 @@ function validateFrontMatterFormatting(
 }
 
 function validateRegistryReferences(
-  frontMatter: $TSFixMe,
-  registries: $TSFixMe,
-) {
-  const diagnostics = [];
-  const team = registries.teams.find(
-    (item: $TSFixMe) => item.id === frontMatter.teamId,
-  );
+  frontMatter: IssueFrontMatter,
+  registries: RegistryLists,
+): DiagnosticBase[] {
+  const diagnostics: DiagnosticBase[] = [];
+  const team = registries.teams.find((item) => item.id === frontMatter.teamId);
   if (!team) {
-    const available = registries.teams
-      .map((item: $TSFixMe) => item.id)
-      .join(", ");
+    const available = registries.teams.map((item) => item.id).join(", ");
     diagnostics.push({
       level: "error",
       field: "teamId",
@@ -284,12 +303,10 @@ function validateRegistryReferences(
     });
   }
   const state = registries.states.find(
-    (item: $TSFixMe) => item.id === frontMatter.stateId,
+    (item) => item.id === frontMatter.stateId,
   );
   if (!state) {
-    const available = registries.states
-      .map((item: $TSFixMe) => item.id)
-      .join(", ");
+    const available = registries.states.map((item) => item.id).join(", ");
     diagnostics.push({
       level: "error",
       field: "stateId",
@@ -332,15 +349,13 @@ function validateRegistryReferences(
     }
   }
 
-  const labelIds = frontMatter.labelIds ?? [];
+  const labelIds = Array.isArray(frontMatter.labelIds)
+    ? (frontMatter.labelIds as string[])
+    : [];
   for (const labelId of labelIds) {
-    const label = registries.labels.find(
-      (item: $TSFixMe) => item.id === labelId,
-    );
+    const label = registries.labels.find((item) => item.id === labelId);
     if (!label) {
-      const available = registries.labels
-        .map((item: $TSFixMe) => item.id)
-        .join(", ");
+      const available = registries.labels.map((item) => item.id).join(", ");
       diagnostics.push({
         level: "error",
         field: "labelIds",
@@ -349,7 +364,11 @@ function validateRegistryReferences(
     }
   }
 
-  const expectedPriorityName = getPriorityName(frontMatter.priority);
+  const priorityValue =
+    typeof frontMatter.priority === "number"
+      ? frontMatter.priority
+      : Number(frontMatter.priority);
+  const expectedPriorityName = getPriorityName(priorityValue);
   if (frontMatter.priorityName !== expectedPriorityName) {
     diagnostics.push({
       level: "error",
@@ -360,16 +379,22 @@ function validateRegistryReferences(
   return diagnostics;
 }
 
-function validateLabelOrdering(frontMatter: $TSFixMe, labels: $TSFixMe) {
-  const diagnostics = [];
-  const labelIds = frontMatter.labelIds ?? [];
-  const labelNames = frontMatter.labelNames ?? [];
+function validateLabelOrdering(
+  frontMatter: IssueFrontMatter,
+  labels: Registries["labels"],
+): DiagnosticBase[] {
+  const diagnostics: DiagnosticBase[] = [];
+  const labelIds = Array.isArray(frontMatter.labelIds)
+    ? (frontMatter.labelIds as string[])
+    : [];
+  const labelNames = Array.isArray(frontMatter.labelNames)
+    ? (frontMatter.labelNames as string[])
+    : [];
   const mappedNames = labelIds.map(
-    (id: $TSFixMe) =>
-      labels.find((item: $TSFixMe) => item.id === id)?.name ?? null,
+    (id) => labels.find((item) => item.id === id)?.name ?? null,
   );
   const hasMismatch = mappedNames.some(
-    (name: $TSFixMe, index: $TSFixMe) => name && labelNames[index] !== name,
+    (name, index) => name && labelNames[index] !== name,
   );
   if (hasMismatch) {
     diagnostics.push({
@@ -378,7 +403,7 @@ function validateLabelOrdering(frontMatter: $TSFixMe, labels: $TSFixMe) {
       message: "labelNames do not match labelIds",
     });
   }
-  const sortedNames = [...labelNames].sort();
+  const sortedNames = [...labelNames].sort((a, b) => a.localeCompare(b));
   if (labelNames.join("::") !== sortedNames.join("::")) {
     diagnostics.push({
       level: "error",
@@ -396,36 +421,34 @@ function validateLabelOrdering(frontMatter: $TSFixMe, labels: $TSFixMe) {
   return diagnostics;
 }
 
-function applyFixes(frontMatter: $TSFixMe, registries: $TSFixMe) {
+function applyFixes(frontMatter: IssueFrontMatter, registries: RegistryLists) {
   let changed = false;
-  const team = registries.teams.find(
-    (item: $TSFixMe) => item.id === frontMatter.teamId,
-  );
+  const team = registries.teams.find((item) => item.id === frontMatter.teamId);
   if (team && frontMatter.teamKey !== team.key) {
     frontMatter.teamKey = team.key;
     changed = true;
   }
   const state = registries.states.find(
-    (item: $TSFixMe) => item.id === frontMatter.stateId,
+    (item) => item.id === frontMatter.stateId,
   );
   if (state && frontMatter.stateName !== state.name) {
     frontMatter.stateName = state.name;
     changed = true;
   }
 
-  const labelIds = frontMatter.labelIds ?? [];
+  const labelIds = Array.isArray(frontMatter.labelIds)
+    ? (frontMatter.labelIds as string[])
+    : [];
   const labelMap = new Map(
-    registries.labels.map((label: $TSFixMe) => [label.id, label.name]),
+    registries.labels.map((label) => [label.id, label.name]),
   );
-  const labels = labelIds.map((id: $TSFixMe) => ({
+  const labels = labelIds.map((id) => ({
     id,
     name: labelMap.get(id) || "",
   }));
-  const sorted = labels
-    .slice()
-    .sort((a: $TSFixMe, b: $TSFixMe) => a.name.localeCompare(b.name));
-  const sortedIds = sorted.map((label: $TSFixMe) => label.id);
-  const sortedNames = sorted.map((label: $TSFixMe) => label.name);
+  const sorted = labels.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const sortedIds = sorted.map((label) => label.id);
+  const sortedNames = sorted.map((label) => label.name);
   if (frontMatter.labelNames?.join("::") !== sortedNames.join("::")) {
     frontMatter.labelNames = sortedNames;
     changed = true;
@@ -445,17 +468,20 @@ function applyFixes(frontMatter: $TSFixMe, registries: $TSFixMe) {
 }
 
 async function validateRelations(
-  issueDir: $TSFixMe,
-  issueFolder: $TSFixMe,
-  issueIdMap: $TSFixMe,
-) {
-  const diagnostics: $TSFixMe = [];
+  issueDir: string,
+  issueFolder: string,
+  issueIdMap: Map<string, string>,
+): Promise<DiagnosticBase[]> {
+  const diagnostics: DiagnosticBase[] = [];
   const relationsPath = path.join(issueDir, "relations.yml");
   if (!(await fileExists(relationsPath))) {
     return diagnostics;
   }
   const raw = await readText(relationsPath);
-  const parsed = parseYaml(raw) || {};
+  const parsed =
+    (parseYaml<{ relations?: IssueRelation[] }>(raw) as {
+      relations?: IssueRelation[];
+    }) || {};
   const relations = parsed.relations ?? [];
   if (relations.length === 0) {
     diagnostics.push({
@@ -486,14 +512,19 @@ async function validateRelations(
   return diagnostics;
 }
 
-async function validateAttachments(issueDir: $TSFixMe) {
-  const diagnostics: $TSFixMe = [];
+async function validateAttachments(
+  issueDir: string,
+): Promise<DiagnosticBase[]> {
+  const diagnostics: DiagnosticBase[] = [];
   const attachmentsPath = path.join(issueDir, "attachments.yml");
   if (!(await fileExists(attachmentsPath))) {
     return diagnostics;
   }
   const raw = await readText(attachmentsPath);
-  const parsed = parseYaml(raw) || {};
+  const parsed =
+    (parseYaml<{ attachments?: Attachment[] }>(raw) as {
+      attachments?: Attachment[];
+    }) || {};
   const attachments = parsed.attachments ?? [];
   if (attachments.length === 0) {
     diagnostics.push({

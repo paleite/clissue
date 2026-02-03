@@ -9,7 +9,6 @@ import {
   createIssueFrontMatter,
   ensureIssueBodyTemplate,
   ensureIssueFolder,
-  type IssueFrontMatter,
   newIssueId,
   nextIssueNumber,
   writeIssueFile,
@@ -180,11 +179,11 @@ export async function proposeCommand(options: ProposeOptions) {
   }
   enforceMinimums(config, proposal);
   const team = registries.teams.find((item) => item.id === proposal.teamId);
-  if (!team || team.key !== proposal.teamKey) {
+  if (team?.key !== proposal.teamKey) {
     throw new Error("Proposed team does not match registries");
   }
   const state = registries.states.find((item) => item.id === proposal.stateId);
-  if (!state || state.teamId !== team.id) {
+  if (state?.teamId !== team.id) {
     throw new Error("Proposed state does not belong to team");
   }
   for (const labelId of proposal.labelIds) {
@@ -253,12 +252,7 @@ export async function proposeCommand(options: ProposeOptions) {
 
   await ensureIssueFolder(issueDir);
   await writeIssueFile(issueDir, frontMatter, body);
-  await updateIdMap(
-    repoRoot,
-    config,
-    identifier,
-    (frontMatter as IssueFrontMatter).id as string,
-  );
+  await updateIdMap(repoRoot, config, identifier, frontMatter.id as string);
 
   console.log(`Created ${identifier}`);
   console.log(`Stored at ${path.join(issueDir, "issue.md")}`);
@@ -436,7 +430,7 @@ function findEmptySections(markdown: string, headings: string[]): string[] {
   const missing: string[] = [];
   for (const heading of headings) {
     const content = extractSection(markdown, heading);
-    if (!content || content.replace(/\s+/g, " ").trim().length < 10) {
+    if (!content || content.replaceAll(/\s+/g, " ").trim().length < 10) {
       missing.push(heading);
     }
   }
@@ -448,7 +442,7 @@ function extractSection(markdown: string, heading: string): string {
     String.raw`^##\s+${escapeRegex(heading)}\s*\n([\s\S]*?)(?=^##\s+|\n#\s+|$)`,
     "mi",
   );
-  const match = markdown.match(pattern);
+  const match = new RegExp(pattern).exec(markdown);
   if (!match) {
     return "";
   }
@@ -456,7 +450,7 @@ function extractSection(markdown: string, heading: string): string {
 }
 
 function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
+  return value.replaceAll(/[.*+?^${}()|[\\]\\\\]/g, String.raw`\$&`);
 }
 
 function replaceSectionBlock(
@@ -465,13 +459,13 @@ function replaceSectionBlock(
   content: string,
 ): string {
   const pattern = new RegExp(
-    `^##\\s+${escapeRegex(heading)}\\s*\\n[\\s\\S]*?(?=^##\\s+|\\n#\\s+|$)`,
+    String.raw`^##\s+${escapeRegex(heading)}\s*\n[\s\S]*?(?=^##\s+|\n#\s+|$)`,
     "mi",
   );
   if (!pattern.test(markdown)) {
     return markdown;
   }
-  return markdown.replace(pattern, `## ${heading}\\n\\n${content}\\n`);
+  return markdown.replace(pattern, String.raw`## ${heading}\n\n${content}\n`);
 }
 
 function containsPlaceholder(text: string): boolean {

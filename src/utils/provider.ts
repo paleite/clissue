@@ -1,6 +1,6 @@
-import { spawnSync } from "child_process";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { ensureDir, readText, writeText, fileExists } from "./fs.js";
 
 type ProviderValidationResult = {
@@ -68,10 +68,10 @@ export async function runProviderWithRepair({
         : `Previous output invalid: ${lastError}. Return ONLY valid JSON matching schema.`;
 
     const command = providerCommandTemplate
-      .replace(/{{inputFilePath}}/g, inputFilePath)
-      .replace(/{{outputFilePath}}/g, outputFilePath)
-      .replace(/{{schemaFilePath}}/g, schemaFilePath)
-      .replace(/{{repairInstruction}}/g, repairInstruction);
+      .replaceAll("{{inputFilePath}}", inputFilePath)
+      .replaceAll("{{outputFilePath}}", outputFilePath)
+      .replaceAll("{{schemaFilePath}}", schemaFilePath)
+      .replaceAll("{{repairInstruction}}", repairInstruction);
 
     await writeText(outputFilePath, "");
     const result = spawnSync(command, { shell: true, encoding: "utf8" });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "os";
+import os from "node:os";
 import { lintRepo } from "../src/domain/lint.js";
 import { writeText, ensureDir } from "../src/utils/fs.js";
 import { serializeFrontMatter } from "../src/utils/frontmatter.js";

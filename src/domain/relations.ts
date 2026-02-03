@@ -1,5 +1,5 @@
 import path from "node:path";
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { readText, writeText, fileExists } from "../utils/fs.js";
 import fs from "node:fs/promises";

@@ -64,6 +64,6 @@ async function fallbackSearch(
 }
 
 function extractTitle(body: string): string | null {
-  const match = body.match(/^#\s+(.+)$/m);
+  const match = new RegExp(/^#\s+(.+)$/m).exec(body);
   return match?.[1]?.trim() ?? null;
 }

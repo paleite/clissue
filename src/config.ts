@@ -2,8 +2,7 @@ import path from "node:path";
 import { fileExists, readText, writeText } from "./utils/fs.js";
 
 export const DEFAULT_CONFIG = {
-  providerCommandTemplate:
-    'codex exec --color never --output-schema {{schemaFilePath}} --output-last-message {{outputFilePath}} "You are a code-aware issue refinement engine. You must output valid JSON only.\\nRead the content of the file at: {{inputFilePath}}\\nRead the JSON schema at: {{schemaFilePath}}\\nReturn ONLY a single JSON object matching the schema below. No markdown. No commentary.\\n\\nRules:\\n- Do not include extra keys.\\n- If uncertain, use reasonable defaults.\\n- Use empty strings/arrays when unknown.\\n\\n{{repairInstruction}}"',
+  providerCommandTemplate: String.raw`codex exec --color never --output-schema {{schemaFilePath}} --output-last-message {{outputFilePath}} "You are a code-aware issue refinement engine. You must output valid JSON only.\nRead the content of the file at: {{inputFilePath}}\nRead the JSON schema at: {{schemaFilePath}}\nReturn ONLY a single JSON object matching the schema below. No markdown. No commentary.\n\nRules:\n- Do not include extra keys.\n- If uncertain, use reasonable defaults.\n- Use empty strings/arrays when unknown.\n\n{{repairInstruction}}"`,
   maximumProviderRetries: 2,
   confidenceThreshold: 0.75,
   dataDir: ".issue-as-code",
@@ -36,7 +35,7 @@ export async function loadConfig(
       ...parsed,
       minimumProposal: {
         ...DEFAULT_CONFIG.minimumProposal,
-        ...(parsed.minimumProposal ?? {}),
+        ...parsed.minimumProposal,
       },
     },
     configPath,
