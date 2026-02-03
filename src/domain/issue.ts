@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import path from "node:path";
 
+import { z } from "zod";
+
 import {
   parseFrontMatter,
   serializeFrontMatter,
@@ -13,7 +15,6 @@ import {
   writeText,
 } from "../utils/fs.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
-import { z } from "zod";
 
 const FRONT_MATTER_KEY_ORDER = [
   "identifier",
@@ -215,5 +216,6 @@ export function touchUpdatedAt(
 export function isScalarOrScalarArray(value: unknown): boolean {
   const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
   const scalarOrArraySchema = z.union([scalarSchema, z.array(scalarSchema)]);
+
   return scalarOrArraySchema.safeParse(value).success;
 }

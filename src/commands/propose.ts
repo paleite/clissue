@@ -132,7 +132,7 @@ export async function proposeCommand(options: ProposeOptions) {
   const registries = await loadRegistries(repoRoot, config);
 
   const inputText = await resolveInput(options);
-  z.string().min(1, "Input text required for propose").parse(inputText?.trim());
+  z.string().min(1, "Input text required for propose").parse(inputText.trim());
 
   const context = {
     input: inputText,
@@ -418,7 +418,9 @@ function extractSection(markdown: string, heading: string): string {
     return "";
   }
 
-  return match?.[1]?.trim() ?? "";
+  const [firstMatch = ""] = match;
+
+  return firstMatch.trim();
 }
 
 function escapeRegex(value: string): string {
