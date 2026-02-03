@@ -357,6 +357,7 @@ function mergeSections(base: $TSFixMe, override: $TSFixMe) {
       continue;
     }
     currentTitle = title.trim();
+    // @ts-expect-error TS(2532): Object is possibly 'undefined'.
     lastIndex = match.index + match[0].length;
   }
   if (currentTitle) {
