@@ -15,6 +15,7 @@ import { searchCommand } from "./commands/search.js";
 import { showCommand } from "./commands/show.js";
 import { skillCommand } from "./commands/skill.js";
 import { stateCommand } from "./commands/state.js";
+import { runTui } from "./tui/run.js";
 
 const program = new Command();
 
@@ -122,4 +123,16 @@ program
   .description("Show the Issue-as-Code skill")
   .action(skillCommand);
 
-program.parse();
+async function main() {
+  const hasArgs = process.argv.slice(2).length > 0;
+  if (!hasArgs && process.stdin.isTTY && process.stdout.isTTY) {
+    await runTui();
+    return;
+  }
+  program.parse();
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
