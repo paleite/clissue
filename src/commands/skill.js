@@ -5,6 +5,11 @@ description: Issue-as-Code CLI reference and operational guidance. Use when work
 
 # Issue-as-Code
 
+## Required workflow
+1. Clarify the goal (new issue, proposal, update, search, lint) and required identifiers (team key, issue ID).
+2. Read first when needed (\`list\`, \`show\`, \`search\`), then create/update, then validate (\`lint\`).
+3. Summarize changes and note next steps.
+
 ## Important notes
 - Keep issues in version control. Add \`issues/**\` to commits, but do not commit \`.issue-as-code/drafts/**\`.
 - Expect proposal creation to take up to 3 minutes depending on model latency and repo size.
