@@ -20,6 +20,14 @@ type TeamSeed = {
   key?: string | null;
 };
 
+const teamSchema = z.object({
+  name: z.string().min(1, "Team name is required."),
+  key: z
+    .string()
+    .min(1, "Team key is required.")
+    .regex(/^[A-Z0-9]+$/, "Team key must be uppercase letters or numbers."),
+});
+
 export async function initCommand(options: InitOptions = {}) {
   const repoRoot = process.cwd();
   await writeDefaultConfig(repoRoot);
@@ -66,7 +74,7 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
   const parsedName = nameSchema.safeParse(name);
   if (!parsedName.success) {
     rl.close();
-    throw new Error(parsedName.error.message);
+    throw new TypeError(parsedName.error.message);
   }
   const suggested =
     name
@@ -88,19 +96,12 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
 }
 
 function validateTeamInfo(name: string, key: string): TeamInput {
-  const nameSchema = z.string().min(1, "Team name is required.");
-  const keySchema = z
-    .string()
-    .min(1, "Team key is required.")
-    .regex(/^[A-Z0-9]+$/, "Team key must be uppercase letters or numbers.");
-  const parsedName = nameSchema.safeParse(name);
-  if (!parsedName.success) {
-    throw new Error(parsedName.error.message);
+  try {
+    return teamSchema.parse({ name, key });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      throw new TypeError(error.message);
+    }
+    throw error;
   }
-  const parsedKey = keySchema.safeParse(key);
-  if (!parsedKey.success) {
-    throw new Error(parsedKey.error.message);
-  }
-
-  return { name, key };
 }

@@ -102,7 +102,7 @@ export async function ensureDefaultRegistries(
 
   if (!(await fileExists(teamsPath))) {
     if (!teamInput || !teamInput.name || !teamInput.key) {
-      throw new Error(
+      throw new TypeError(
         "Team name and key required to initialize teams registry.",
       );
     }

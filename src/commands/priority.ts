@@ -21,12 +21,12 @@ export async function priorityCommand(options: PriorityOptions) {
   }
 
   if (!options.identifier || options.priority === undefined) {
-    throw new Error("Provide --identifier and --priority, or use --list.");
+    throw new TypeError("Provide --identifier and --priority, or use --list.");
   }
 
   const value = Number(options.priority);
   if (Number.isNaN(value) || value < 0 || value > 4) {
-    throw new Error("Priority must be a number between 0 and 4.");
+    throw new RangeError("Priority must be a number between 0 and 4.");
   }
 
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);

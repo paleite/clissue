@@ -26,7 +26,7 @@ export async function labelsCommand(options: LabelsOptions) {
   }
 
   if (!options.identifier || !options.labels) {
-    throw new Error("Provide --identifier and --labels, or use --list.");
+    throw new TypeError("Provide --identifier and --labels, or use --list.");
   }
 
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
@@ -41,7 +41,7 @@ export async function labelsCommand(options: LabelsOptions) {
   for (const labelInput of labelInputs) {
     const label = findLabel(registries, labelInput);
     if (!label) {
-      throw new Error(`Unknown label: ${labelInput}`);
+      throw new RangeError(`Unknown label: ${labelInput}`);
     }
     labelIds.push(label.id);
     labelNames.push(label.name);

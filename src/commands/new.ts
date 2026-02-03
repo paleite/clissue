@@ -32,14 +32,14 @@ export async function newCommand(options: NewOptions) {
 
   const team = registries.teams.find((item) => item.key === options.teamKey);
   if (!team) {
-    throw new Error(`Unknown team key: ${options.teamKey}`);
+    throw new RangeError(`Unknown team key: ${options.teamKey}`);
   }
 
   const state = registries.states
     .filter((item) => item.teamId === team.id)
     .sort((a, b) => a.position - b.position)[0];
   if (!state) {
-    throw new Error(`No workflow state found for team ${team.key}`);
+    throw new RangeError(`No workflow state found for team ${team.key}`);
   }
 
   const issuesDir = path.join(repoRoot, config.issuesDir);

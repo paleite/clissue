@@ -26,7 +26,7 @@ export async function stateCommand(options: StateOptions) {
   }
 
   if (!options.identifier || !options.state) {
-    throw new Error("Provide --identifier and --state, or use --list.");
+    throw new TypeError("Provide --identifier and --state, or use --list.");
   }
 
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
@@ -35,11 +35,11 @@ export async function stateCommand(options: StateOptions) {
   const teamId =
     typeof frontMatter.teamId === "string" ? frontMatter.teamId : "";
   if (!teamId) {
-    throw new Error("Issue front-matter missing teamId.");
+    throw new TypeError("Issue front-matter missing teamId.");
   }
   const state = findState(registries, options.state, teamId);
   if (!state) {
-    throw new Error(`Unknown state: ${options.state}`);
+    throw new RangeError(`Unknown state: ${options.state}`);
   }
 
   const updated = touchUpdatedAt({

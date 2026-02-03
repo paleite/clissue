@@ -12,11 +12,11 @@ export function parseFrontMatter(markdown: string): {
   }
   const parts = markdown.split(/^---\s*$/m);
   if (parts.length < 3) {
-    throw new Error("Invalid front-matter boundaries");
+    throw new SyntaxError("Invalid front-matter boundaries");
   }
   const yamlBlock = (parts[1] ?? "").replace(/^\n/, "");
   if (containsYamlComment(yamlBlock)) {
-    throw new Error("Front-matter contains comments");
+    throw new SyntaxError("Front-matter contains comments");
   }
   const frontMatter = parseYaml(yamlBlock);
   const body = parts.slice(2).join("---").replace(/^\n/, "");

@@ -36,7 +36,7 @@ export async function attachCommand(options: AttachOptions) {
   } else if (options.url) {
     attachments.push(addUrlAttachment(options.url, createdAtIso));
   } else {
-    throw new Error("Provide --file or --url");
+    throw new TypeError("Provide --file or --url");
   }
 
   await writeAttachments(issueDir, attachments);

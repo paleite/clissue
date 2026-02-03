@@ -139,7 +139,7 @@ export async function proposeCommand(options: ProposeOptions) {
 
   const inputText = await resolveInput(options);
   if (!inputText || inputText.trim().length === 0) {
-    throw new Error("Input text required for propose");
+    throw new TypeError("Input text required for propose");
   }
 
   const context = {
@@ -178,20 +178,20 @@ export async function proposeCommand(options: ProposeOptions) {
   const parsed = proposeSchema.safeParse(providerResult.payload);
   const proposal = parsed.success ? parsed.data : null;
   if (!proposal) {
-    throw new Error("Provider returned invalid payload after retries.");
+    throw new TypeError("Provider returned invalid payload after retries.");
   }
   enforceMinimums(config, proposal);
   const team = registries.teams.find((item) => item.id === proposal.teamId);
   if (team?.key !== proposal.teamKey) {
-    throw new Error("Proposed team does not match registries");
+    throw new RangeError("Proposed team does not match registries");
   }
   const state = registries.states.find((item) => item.id === proposal.stateId);
   if (state?.teamId !== team.id) {
-    throw new Error("Proposed state does not belong to team");
+    throw new RangeError("Proposed state does not belong to team");
   }
   for (const labelId of proposal.labelIds) {
     if (!registries.labels.some((item) => item.id === labelId)) {
-      throw new Error(`Unknown labelId in proposal: ${labelId}`);
+      throw new RangeError(`Unknown labelId in proposal: ${labelId}`);
     }
   }
 
@@ -292,7 +292,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
     minimum.minimumDescriptionCharacters &&
     proposal.descriptionMarkdown.length < minimum.minimumDescriptionCharacters
   ) {
-    throw new Error(
+    throw new RangeError(
       `Proposal description too short (${proposal.descriptionMarkdown.length} < ${minimum.minimumDescriptionCharacters}).`,
     );
   }
@@ -300,7 +300,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
     minimum.minimumAcceptanceCriteriaCount &&
     proposal.acceptanceCriteria.length < minimum.minimumAcceptanceCriteriaCount
   ) {
-    throw new Error(
+    throw new RangeError(
       `Not enough acceptance criteria (${proposal.acceptanceCriteria.length} < ${minimum.minimumAcceptanceCriteriaCount}).`,
     );
   }
@@ -308,7 +308,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
     minimum.minimumDefinitionOfDoneCount &&
     proposal.definitionOfDone.length < minimum.minimumDefinitionOfDoneCount
   ) {
-    throw new Error(
+    throw new RangeError(
       `Not enough definition of done items (${proposal.definitionOfDone.length} < ${minimum.minimumDefinitionOfDoneCount}).`,
     );
   }
@@ -316,25 +316,29 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
     (item) => item.trim().length < 6,
   );
   if (shortAc) {
-    throw new Error("Acceptance criteria items must be at least 6 characters.");
+    throw new RangeError(
+      "Acceptance criteria items must be at least 6 characters.",
+    );
   }
   const shortDod = proposal.definitionOfDone.find(
     (item) => item.trim().length < 6,
   );
   if (shortDod) {
-    throw new Error("Definition of done items must be at least 6 characters.");
+    throw new RangeError(
+      "Definition of done items must be at least 6 characters.",
+    );
   }
   const placeholderAc = proposal.acceptanceCriteria.find((item) =>
     /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
   if (placeholderAc) {
-    throw new Error("Acceptance criteria contains placeholder text.");
+    throw new TypeError("Acceptance criteria contains placeholder text.");
   }
   const placeholderDod = proposal.definitionOfDone.find((item) =>
     /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
   if (placeholderDod) {
-    throw new Error("Definition of done contains placeholder text.");
+    throw new TypeError("Definition of done contains placeholder text.");
   }
 }
 
