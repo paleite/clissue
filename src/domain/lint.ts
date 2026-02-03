@@ -129,10 +129,9 @@ export async function lintRepo(
       rawYaml,
     );
     diagnostics.push(
-      // @ts-expect-error TS(7006): Parameter 'diag' implicitly has an 'any' type.
-      ...formattingDiagnostics.map((diag) => ({
+      ...formattingDiagnostics.map((diag: $TSFixMe) => ({
         ...diag,
-        filePath: issuePath,
+        filePath: issuePath
       })),
     );
 
@@ -155,19 +154,17 @@ export async function lintRepo(
       issueIdMap,
     );
     diagnostics.push(
-      // @ts-expect-error TS(7006): Parameter 'diag' implicitly has an 'any' type.
-      ...relationDiagnostics.map((diag) => ({
+      ...relationDiagnostics.map((diag: $TSFixMe) => ({
         ...diag,
-        filePath: path.join(issueDir, "relations.yml"),
+        filePath: path.join(issueDir, "relations.yml")
       })),
     );
 
     const attachmentDiagnostics = await validateAttachments(issueDir);
     diagnostics.push(
-      // @ts-expect-error TS(7006): Parameter 'diag' implicitly has an 'any' type.
-      ...attachmentDiagnostics.map((diag) => ({
+      ...attachmentDiagnostics.map((diag: $TSFixMe) => ({
         ...diag,
-        filePath: path.join(issueDir, "attachments.yml"),
+        filePath: path.join(issueDir, "attachments.yml")
       })),
     );
 
