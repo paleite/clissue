@@ -1,4 +1,4 @@
-import path from "path";
+import path from "node:path";
 import { loadConfig } from "../config.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 import {
@@ -9,7 +9,13 @@ import {
 } from "../domain/attachments.js";
 import { nowIso } from "../utils/fs.js";
 
-export async function attachCommand(options: $TSFixMe) {
+type AttachOptions = {
+  identifier: string;
+  file?: string;
+  url?: string;
+};
+
+export async function attachCommand(options: AttachOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);

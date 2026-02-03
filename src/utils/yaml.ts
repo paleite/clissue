@@ -1,13 +1,17 @@
 import YAML from "yaml";
 
-export function parseYaml(text: $TSFixMe) {
-  return YAML.parse(text);
+export function parseYaml<T = any>(text: string): T {
+  return YAML.parse(text) as T;
 }
 
-export function stringifyYaml(value: $TSFixMe) {
-  const doc = new YAML.Document(value);
-  (doc as $TSFixMe).indent = 2;
-  (doc as $TSFixMe).lineWidth = 0;
-  (doc as $TSFixMe).keepSourceTokens = false;
+export function stringifyYaml(value: unknown): string {
+  const doc = new YAML.Document(value) as YAML.Document & {
+    indent: number;
+    lineWidth: number;
+    keepSourceTokens: boolean;
+  };
+  doc.indent = 2;
+  doc.lineWidth = 0;
+  doc.keepSourceTokens = false;
   return doc.toString();
 }

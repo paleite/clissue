@@ -1,9 +1,48 @@
-import path from "path";
+import path from "node:path";
 import crypto from "crypto";
+import type { Config } from "../config.js";
 import { fileExists, readText, writeText, ensureDir } from "../utils/fs.js";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 
-export async function loadRegistries(repoRoot: $TSFixMe, config: $TSFixMe) {
+export type TeamInput = {
+  name: string;
+  key: string;
+};
+
+export type TeamRegistryEntry = {
+  id: string;
+  key: string;
+  name: string;
+};
+
+export type StateRegistryEntry = {
+  id: string;
+  teamId: string;
+  name: string;
+  type: string;
+  position: number;
+};
+
+export type LabelRegistryEntry = {
+  id: string;
+  name: string;
+  teamId?: string | null;
+};
+
+export type Registries = {
+  registryDir: string;
+  teamsPath: string;
+  statesPath: string;
+  labelsPath: string;
+  teams: TeamRegistryEntry[];
+  states: StateRegistryEntry[];
+  labels: LabelRegistryEntry[];
+};
+
+export async function loadRegistries(
+  repoRoot: string,
+  config: Config,
+): Promise<Registries> {
   const registryDir = path.join(repoRoot, config.registriesDir);
   const teamsPath = path.join(registryDir, "teams.yml");
   const statesPath = path.join(registryDir, "workflow-states.yml");
@@ -15,9 +54,15 @@ export async function loadRegistries(repoRoot: $TSFixMe, config: $TSFixMe) {
     readIfExists(labelsPath),
   ]);
 
-  const teams = teamsRaw ? (parseYaml(teamsRaw).teams ?? []) : [];
-  const states = statesRaw ? (parseYaml(statesRaw).states ?? []) : [];
-  const labels = labelsRaw ? (parseYaml(labelsRaw).labels ?? []) : [];
+  const teams = teamsRaw
+    ? (parseYaml<{ teams?: TeamRegistryEntry[] }>(teamsRaw).teams ?? [])
+    : [];
+  const states = statesRaw
+    ? (parseYaml<{ states?: StateRegistryEntry[] }>(statesRaw).states ?? [])
+    : [];
+  const labels = labelsRaw
+    ? (parseYaml<{ labels?: LabelRegistryEntry[] }>(labelsRaw).labels ?? [])
+    : [];
 
   return {
     registryDir,
@@ -30,7 +75,7 @@ export async function loadRegistries(repoRoot: $TSFixMe, config: $TSFixMe) {
   };
 }
 
-async function readIfExists(filePath: $TSFixMe) {
+async function readIfExists(filePath: string): Promise<string | null> {
   if (!(await fileExists(filePath))) {
     return null;
   }
@@ -38,9 +83,9 @@ async function readIfExists(filePath: $TSFixMe) {
 }
 
 export async function ensureDefaultRegistries(
-  repoRoot: $TSFixMe,
-  config: $TSFixMe,
-  teamInput = null,
+  repoRoot: string,
+  config: Config,
+  teamInput: TeamInput | null = null,
 ) {
   const registryDir = path.join(repoRoot, config.registriesDir);
   await ensureDir(registryDir);
@@ -50,11 +95,7 @@ export async function ensureDefaultRegistries(
   const labelsPath = path.join(registryDir, "issue-labels.yml");
 
   if (!(await fileExists(teamsPath))) {
-    if (
-      !teamInput ||
-      !(teamInput as $TSFixMe).name ||
-      !(teamInput as $TSFixMe).key
-    ) {
+    if (!teamInput?.name || !teamInput?.key) {
       throw new Error(
         "Team name and key required to initialize teams registry.",
       );
@@ -63,8 +104,8 @@ export async function ensureDefaultRegistries(
       teams: [
         {
           id: cryptoRandomId(),
-          key: (teamInput as $TSFixMe).key,
-          name: (teamInput as $TSFixMe).name,
+          key: teamInput.key,
+          name: teamInput.name,
         },
       ],
     });
@@ -139,9 +180,9 @@ export async function ensureDefaultRegistries(
   }
 }
 
-async function readPrimaryTeamId(teamsPath: $TSFixMe) {
+async function readPrimaryTeamId(teamsPath: string): Promise<string> {
   const raw = await readText(teamsPath);
-  const data = parseYaml(raw);
+  const data = parseYaml<{ teams?: TeamRegistryEntry[] }>(raw);
   return data.teams?.[0]?.id ?? cryptoRandomId();
 }
 

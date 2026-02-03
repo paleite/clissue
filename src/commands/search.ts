@@ -1,15 +1,24 @@
-import path from "path";
-import { loadConfig } from "../config.js";
+import path from "node:path";
+import { loadConfig, type Config } from "../config.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
 import { searchProjection, projectionPath } from "../domain/projection.js";
 import { readIssue } from "../domain/issue.js";
 
-export async function searchCommand(options: $TSFixMe) {
+type SearchOptions = {
+  query: string;
+};
+
+type SearchResult = {
+  identifier: string;
+  title: string;
+};
+
+export async function searchCommand(options: SearchOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const dbPath = projectionPath(repoRoot, config);
 
-  let results = [];
+  let results: SearchResult[] = [];
   if (await fileExists(dbPath)) {
     results = await searchProjection(repoRoot, config, options.query);
   } else {
@@ -26,16 +35,16 @@ export async function searchCommand(options: $TSFixMe) {
 }
 
 async function fallbackSearch(
-  repoRoot: $TSFixMe,
-  config: $TSFixMe,
-  query: $TSFixMe,
-) {
+  repoRoot: string,
+  config: Config,
+  query: string,
+): Promise<SearchResult[]> {
   const issuesDir = path.join(repoRoot, config.issuesDir);
   const issueFolders = (await readDirNames(issuesDir)).filter(
     (dir) => dir !== "registry",
   );
   const lowered = query.toLowerCase();
-  const matches = [];
+  const matches: SearchResult[] = [];
   for (const folder of issueFolders) {
     const issueDir = path.join(issuesDir, folder);
     const issuePath = path.join(issueDir, "issue.md");
@@ -43,7 +52,10 @@ async function fallbackSearch(
       continue;
     }
     const { body, frontMatter } = await readIssue(issueDir);
-    const title = frontMatter?.title ?? extractTitle(body) ?? folder;
+    const title =
+      (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
+      extractTitle(body) ??
+      folder;
     if (`${folder} ${title} ${body}`.toLowerCase().includes(lowered)) {
       matches.push({ identifier: folder, title });
     }
@@ -51,7 +63,7 @@ async function fallbackSearch(
   return matches;
 }
 
-function extractTitle(body: $TSFixMe) {
+function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
-  return match ? match[1].trim() : null;
+  return match?.[1]?.trim() ?? null;
 }

@@ -2,7 +2,11 @@ import { parseYaml, stringifyYaml } from "./yaml.js";
 
 const FRONT_MATTER_BOUNDARY = "---";
 
-export function parseFrontMatter(markdown: $TSFixMe) {
+export function parseFrontMatter(markdown: string): {
+  frontMatter: unknown | null;
+  body: string;
+  rawYaml: string | null;
+} {
   if (!markdown.startsWith(FRONT_MATTER_BOUNDARY)) {
     return { frontMatter: null, body: markdown, rawYaml: null };
   }
@@ -10,7 +14,7 @@ export function parseFrontMatter(markdown: $TSFixMe) {
   if (parts.length < 3) {
     throw new Error("Invalid front-matter boundaries");
   }
-  const yamlBlock = parts[1].replace(/^\n/, "");
+  const yamlBlock = (parts[1] ?? "").replace(/^\n/, "");
   if (containsYamlComment(yamlBlock)) {
     throw new Error("Front-matter contains comments");
   }
@@ -19,13 +23,16 @@ export function parseFrontMatter(markdown: $TSFixMe) {
   return { frontMatter, body, rawYaml: yamlBlock };
 }
 
-export function serializeFrontMatter(frontMatter: $TSFixMe, body: $TSFixMe) {
+export function serializeFrontMatter(
+  frontMatter: unknown,
+  body: string,
+): string {
   const yamlText = stringifyYaml(frontMatter);
   const normalizedBody = body.endsWith("\n") ? body : `${body}\n`;
   return `${FRONT_MATTER_BOUNDARY}\n${yamlText}${FRONT_MATTER_BOUNDARY}\n\n${normalizedBody}`;
 }
 
-function containsYamlComment(yamlBlock: $TSFixMe) {
+function containsYamlComment(yamlBlock: string) {
   const lines = yamlBlock.split("\n");
   for (const line of lines) {
     const trimmed = line.trim();

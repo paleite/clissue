@@ -1,13 +1,21 @@
-import path from "path";
+import path from "node:path";
 import { loadConfig } from "../config.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 import {
   readRelations,
   writeRelations,
   buildRelation,
+  type IssueRelation,
 } from "../domain/relations.js";
 
-export async function relationCommand(options: $TSFixMe) {
+type RelationOptions = {
+  identifier: string;
+  relatedIdentifier: string;
+  type: string;
+  remove?: boolean;
+};
+
+export async function relationCommand(options: RelationOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
@@ -21,11 +29,11 @@ export async function relationCommand(options: $TSFixMe) {
   const relatedIssue = await readIssue(relatedDir);
 
   const { relations } = await readRelations(issueDir);
-  const relatedIssueId = relatedIssue.frontMatter.id;
+  const relatedIssueId = (relatedIssue.frontMatter as { id: string }).id;
 
   if (options.remove) {
-    const filtered = relations.filter(
-      (relation: $TSFixMe) =>
+    const filtered = (relations as IssueRelation[]).filter(
+      (relation) =>
         !(
           relation.type === options.type &&
           relation.relatedIssueId === relatedIssueId
@@ -33,8 +41,8 @@ export async function relationCommand(options: $TSFixMe) {
     );
     await writeRelations(issueDir, filtered);
   } else {
-    const exists = relations.some(
-      (relation: $TSFixMe) =>
+    const exists = (relations as IssueRelation[]).some(
+      (relation) =>
         relation.type === options.type &&
         relation.relatedIssueId === relatedIssueId,
     );

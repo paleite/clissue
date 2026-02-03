@@ -1,5 +1,5 @@
-import fs from "fs/promises";
-import path from "path";
+import fs from "node:fs/promises";
+import path from "node:path";
 import readline from "readline";
 import { z } from "zod";
 import { loadConfig } from "../config.js";
@@ -208,7 +208,6 @@ export async function proposeCommand(options: $TSFixMe) {
   });
 
   const body = ensureIssueBodyTemplate({
-    title: proposal.title,
     descriptionMarkdown: buildDescriptionMarkdown(config, proposal),
     codePointers: proposal.codePointers,
   });
@@ -357,7 +356,6 @@ function mergeSections(base: $TSFixMe, override: $TSFixMe) {
       continue;
     }
     currentTitle = title.trim();
-    // @ts-expect-error TS(2532) FIXME: Object is possibly 'undefined'.
     lastIndex = match.index + match[0].length;
   }
   if (currentTitle) {

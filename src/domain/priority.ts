@@ -4,11 +4,10 @@ export const PRIORITY_LABELS = {
   2: "High",
   3: "Normal",
   4: "Low",
-};
+} as const satisfies Record<number, string>;
 
-export function getPriorityName(value: $TSFixMe) {
-  // @ts-expect-error TS(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
-  return PRIORITY_LABELS[value] ?? "Unknown";
+export function getPriorityName(value: number): string {
+  return PRIORITY_LABELS[value as keyof typeof PRIORITY_LABELS] ?? "Unknown";
 }
 
 export function listPriorities() {

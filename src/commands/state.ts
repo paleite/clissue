@@ -1,9 +1,19 @@
-import path from "path";
+import path from "node:path";
 import { loadConfig } from "../config.js";
-import { loadRegistries } from "../domain/registries.js";
+import {
+  loadRegistries,
+  type Registries,
+  type StateRegistryEntry,
+} from "../domain/registries.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 
-export async function stateCommand(options: $TSFixMe) {
+type StateOptions = {
+  list?: boolean;
+  identifier?: string;
+  state?: string;
+};
+
+export async function stateCommand(options: StateOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
@@ -20,7 +30,12 @@ export async function stateCommand(options: $TSFixMe) {
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
   const { frontMatter, body } = await readIssue(issueDir);
 
-  const state = findState(registries, options.state, frontMatter.teamId);
+  const teamId =
+    typeof frontMatter.teamId === "string" ? frontMatter.teamId : "";
+  if (!teamId) {
+    throw new Error("Issue front-matter missing teamId.");
+  }
+  const state = findState(registries, options.state, teamId);
   if (!state) {
     throw new Error(`Unknown state: ${options.state}`);
   }
@@ -34,7 +49,7 @@ export async function stateCommand(options: $TSFixMe) {
   console.log(`Updated state for ${options.identifier} to ${state.name}`);
 }
 
-function listStates(registries: $TSFixMe) {
+function listStates(registries: Registries) {
   const sorted = [...registries.states].sort(
     (a, b) => (a.position ?? 0) - (b.position ?? 0),
   );
@@ -43,16 +58,18 @@ function listStates(registries: $TSFixMe) {
   }
 }
 
-function findState(registries: $TSFixMe, input: $TSFixMe, teamId: $TSFixMe) {
+function findState(
+  registries: Registries,
+  input: string,
+  teamId: string,
+): StateRegistryEntry | null {
   const normalized = input.toLowerCase();
   const candidates = registries.states.filter(
-    (state: $TSFixMe) => state.teamId === teamId,
+    (state) => state.teamId === teamId,
   );
   return (
-    candidates.find((state: $TSFixMe) => state.id === input) ||
-    candidates.find(
-      (state: $TSFixMe) => state.name.toLowerCase() === normalized,
-    ) ||
+    candidates.find((state) => state.id === input) ||
+    candidates.find((state) => state.name.toLowerCase() === normalized) ||
     null
   );
 }

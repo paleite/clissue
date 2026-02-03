@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import fs from "fs/promises";
-import path from "path";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { ensureIssueBodyTemplate } from "../src/domain/issue.js";
 
 const fixturePath = path.join("tests", "fixtures", "issue-template.md");

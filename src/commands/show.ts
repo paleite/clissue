@@ -1,8 +1,12 @@
-import path from "path";
+import path from "node:path";
 import { loadConfig } from "../config.js";
 import { readText } from "../utils/fs.js";
 
-export async function showCommand(options: $TSFixMe) {
+type ShowOptions = {
+  identifier: string;
+};
+
+export async function showCommand(options: ShowOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const issuePath = path.join(

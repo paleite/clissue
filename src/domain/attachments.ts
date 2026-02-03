@@ -1,23 +1,51 @@
-import path from "path";
+import path from "node:path";
 import crypto from "crypto";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { readText, writeText, fileExists, copyFile } from "../utils/fs.js";
-import fs from "fs/promises";
+import fs from "node:fs/promises";
 
-export async function readAttachments(issueDir: $TSFixMe) {
+export type FileAttachment = {
+  id: string;
+  type: "file";
+  filePath: string;
+  fileName: string;
+  title?: string | null;
+  url?: string | null;
+  metadata?: unknown;
+  source?: unknown;
+  createdAt?: string | null;
+  createdAtIso: string;
+};
+
+export type UrlAttachment = {
+  id: string;
+  type: "url";
+  url: string;
+  title?: string | null;
+  metadata?: unknown;
+  source?: unknown;
+  createdAt?: string | null;
+  createdAtIso: string;
+};
+
+export type Attachment = FileAttachment | UrlAttachment;
+
+export async function readAttachments(
+  issueDir: string,
+): Promise<{ attachments: Attachment[] }> {
   const attachmentsPath = path.join(issueDir, "attachments.yml");
   if (!(await fileExists(attachmentsPath))) {
     return { attachments: [] };
   }
   const raw = await readText(attachmentsPath);
-  const parsed = parseYaml(raw) || {};
+  const parsed = parseYaml<{ attachments?: Attachment[] }>(raw) || {};
   return { attachments: parsed.attachments ?? [] };
 }
 
 export async function writeAttachments(
-  issueDir: $TSFixMe,
-  attachments: $TSFixMe,
-) {
+  issueDir: string,
+  attachments: Attachment[],
+): Promise<void> {
   const attachmentsPath = path.join(issueDir, "attachments.yml");
   if (!attachments || attachments.length === 0) {
     if (await fileExists(attachmentsPath)) {
@@ -30,11 +58,11 @@ export async function writeAttachments(
 }
 
 export async function addFileAttachment(
-  issueDir: $TSFixMe,
-  sourcePath: $TSFixMe,
-  filename: $TSFixMe,
-  createdAtIso: $TSFixMe,
-) {
+  issueDir: string,
+  sourcePath: string,
+  filename: string | null,
+  createdAtIso: string,
+): Promise<FileAttachment> {
   const attachmentsDir = path.join(issueDir, "attachments");
   const fileName = filename || path.basename(sourcePath);
   const destPath = path.join(attachmentsDir, fileName);
@@ -48,7 +76,10 @@ export async function addFileAttachment(
   };
 }
 
-export function addUrlAttachment(url: $TSFixMe, createdAtIso: $TSFixMe) {
+export function addUrlAttachment(
+  url: string,
+  createdAtIso: string,
+): UrlAttachment {
   return {
     id: crypto.randomUUID(),
     type: "url",

@@ -1,7 +1,35 @@
 import { spawnSync } from "child_process";
-import path from "path";
+import path from "node:path";
 import crypto from "crypto";
 import { ensureDir, readText, writeText, fileExists } from "./fs.js";
+
+type ProviderValidationResult = {
+  ok: boolean;
+  error?: string;
+};
+
+type ProviderValidator = (payload: unknown) => ProviderValidationResult;
+
+type RunProviderOptions = {
+  providerCommandTemplate: string;
+  inputText: string;
+  schemaJson: unknown;
+  maxRetries: number;
+  dataDir: string;
+  validate?: ProviderValidator;
+};
+
+type ProviderSuccessResult = {
+  payload: unknown;
+  stdout: string;
+  stderr: string;
+};
+
+type ProviderFailureResult = {
+  reason: string;
+  stdout: string;
+  stderr: string;
+};
 
 export async function runProviderWithRepair({
   providerCommandTemplate,
@@ -10,7 +38,7 @@ export async function runProviderWithRepair({
   maxRetries,
   dataDir,
   validate,
-}: $TSFixMe) {
+}: RunProviderOptions): Promise<ProviderSuccessResult | ProviderFailureResult> {
   if (!providerCommandTemplate || providerCommandTemplate.trim().length === 0) {
     return {
       reason: "providerCommandTemplate not configured",
@@ -81,7 +109,7 @@ export async function runProviderWithRepair({
   return { reason: lastError, stdout: lastStdout, stderr: lastStderr };
 }
 
-function truncate(value: $TSFixMe, maxLength = 500) {
+function truncate(value: string, maxLength = 500): string {
   if (!value) {
     return "";
   }

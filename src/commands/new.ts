@@ -1,5 +1,5 @@
-import path from "path";
-import { loadConfig } from "../config.js";
+import path from "node:path";
+import { loadConfig, type Config } from "../config.js";
 import { loadRegistries } from "../domain/registries.js";
 import {
   createIssueFrontMatter,
@@ -19,23 +19,24 @@ import {
   readText,
 } from "../utils/fs.js";
 
-export async function newCommand(options: $TSFixMe) {
+type NewOptions = {
+  teamKey: string;
+  title: string;
+};
+
+export async function newCommand(options: NewOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
 
-  const team = registries.teams.find(
-    (item: $TSFixMe) => item.key === options.teamKey,
-  );
+  const team = registries.teams.find((item) => item.key === options.teamKey);
   if (!team) {
     throw new Error(`Unknown team key: ${options.teamKey}`);
   }
 
   const state = registries.states
-    .filter((item: $TSFixMe) => item.teamId === team.id)
-    .sort(
-      (a: $TSFixMe, b: $TSFixMe) => (a.position ?? 0) - (b.position ?? 0),
-    )[0];
+    .filter((item) => item.teamId === team.id)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0];
   if (!state) {
     throw new Error(`No workflow state found for team ${team.key}`);
   }
@@ -68,24 +69,28 @@ export async function newCommand(options: $TSFixMe) {
   const body = ensureIssueBodyTemplate({});
   await ensureIssueFolder(issueDir);
   await writeIssueFile(issueDir, frontMatter, body);
-  await updateIdMap(repoRoot, config, identifier, (frontMatter as $TSFixMe).id);
+  await updateIdMap(
+    repoRoot,
+    config,
+    identifier,
+    (frontMatter as { id: string }).id,
+  );
 
   console.log(`Created ${identifier}`);
 }
 
 async function updateIdMap(
-  repoRoot: $TSFixMe,
-  config: $TSFixMe,
-  identifier: $TSFixMe,
-  issueId: $TSFixMe,
+  repoRoot: string,
+  config: Config,
+  identifier: string,
+  issueId: string,
 ) {
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   await ensureDir(path.dirname(idMapPath));
-  let current = {};
+  let current: Record<string, string> = {};
   if (await fileExists(idMapPath)) {
     current = JSON.parse(await readText(idMapPath));
   }
-  // @ts-expect-error TS(7053) FIXME: Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
   current[identifier] = issueId;
   await writeText(idMapPath, `${JSON.stringify(current, null, 2)}\n`);
 }

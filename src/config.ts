@@ -1,4 +1,4 @@
-import path from "path";
+import path from "node:path";
 import { fileExists, readText, writeText } from "./utils/fs.js";
 
 export const DEFAULT_CONFIG = {
@@ -19,7 +19,11 @@ export const DEFAULT_CONFIG = {
   },
 };
 
-export async function loadConfig(repoRoot: $TSFixMe) {
+export type Config = typeof DEFAULT_CONFIG;
+
+export async function loadConfig(
+  repoRoot: string,
+): Promise<{ config: Config; configPath: string }> {
   const configPath = path.join(repoRoot, "issue-as-code.config.json");
   if (!(await fileExists(configPath))) {
     return { config: DEFAULT_CONFIG, configPath };
@@ -39,7 +43,7 @@ export async function loadConfig(repoRoot: $TSFixMe) {
   };
 }
 
-export async function writeDefaultConfig(repoRoot: $TSFixMe) {
+export async function writeDefaultConfig(repoRoot: string): Promise<string> {
   const configPath = path.join(repoRoot, "issue-as-code.config.json");
   if (await fileExists(configPath)) {
     return configPath;

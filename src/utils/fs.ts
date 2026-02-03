@@ -1,11 +1,11 @@
-import fs from "fs/promises";
-import path from "path";
+import fs from "node:fs/promises";
+import path from "node:path";
 
-export async function ensureDir(dirPath: $TSFixMe) {
+export async function ensureDir(dirPath: string) {
   await fs.mkdir(dirPath, { recursive: true });
 }
 
-export async function fileExists(filePath: $TSFixMe) {
+export async function fileExists(filePath: string) {
   try {
     await fs.access(filePath);
     return true;
@@ -14,22 +14,23 @@ export async function fileExists(filePath: $TSFixMe) {
   }
 }
 
-export async function readText(filePath: $TSFixMe, encoding = "utf8") {
-  // @ts-expect-error TS(2769) FIXME: No overload matches this call.
-  return fs.readFile(filePath, encoding);
+export async function readText(
+  filePath: string,
+  encoding: BufferEncoding = "utf8",
+): Promise<string> {
+  return fs.readFile(filePath, { encoding });
 }
 
 export async function writeText(
-  filePath: $TSFixMe,
-  content: $TSFixMe,
-  encoding = "utf8",
+  filePath: string,
+  content: string | Uint8Array,
+  encoding: BufferEncoding = "utf8",
 ) {
   await ensureDir(path.dirname(filePath));
-  // @ts-expect-error TS(2345) FIXME: Argument of type 'string' is not assignable to par... Remove this comment to see the full error message
-  await fs.writeFile(filePath, content, encoding ?? undefined);
+  await fs.writeFile(filePath, content, { encoding });
 }
 
-export async function readDirNames(dirPath: $TSFixMe) {
+export async function readDirNames(dirPath: string) {
   try {
     const entries = await fs.readdir(dirPath, { withFileTypes: true });
     return entries
@@ -40,7 +41,7 @@ export async function readDirNames(dirPath: $TSFixMe) {
   }
 }
 
-export async function copyFile(src: $TSFixMe, dest: $TSFixMe) {
+export async function copyFile(src: string, dest: string) {
   await ensureDir(path.dirname(dest));
   await fs.copyFile(src, dest);
 }

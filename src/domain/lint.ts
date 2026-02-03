@@ -1,4 +1,4 @@
-import path from "path";
+import path from "node:path";
 import { loadRegistries } from "./registries.js";
 import {
   readIssue,
@@ -8,7 +8,7 @@ import {
   touchUpdatedAt,
 } from "./issue.js";
 import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
-import fs from "fs/promises";
+import fs from "node:fs/promises";
 import { parseYaml, stringifyYaml } from "../utils/yaml.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
 import { getPriorityName } from "./priority.js";

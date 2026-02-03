@@ -1,28 +1,40 @@
-import path from "path";
+import path from "node:path";
 import readline from "readline";
 import { z } from "zod";
 import { writeDefaultConfig, loadConfig } from "../config.js";
-import { ensureDefaultRegistries } from "../domain/registries.js";
+import {
+  ensureDefaultRegistries,
+  type TeamInput,
+} from "../domain/registries.js";
 import { ensureDir, fileExists } from "../utils/fs.js";
 
-export async function initCommand(options = {}) {
+type InitOptions = {
+  teamName?: string;
+  teamKey?: string;
+};
+
+type TeamSeed = {
+  name?: string | null;
+  key?: string | null;
+};
+
+export async function initCommand(options: InitOptions = {}) {
   const repoRoot = process.cwd();
   await writeDefaultConfig(repoRoot);
   const { config } = await loadConfig(repoRoot);
   const registryDir = path.join(repoRoot, config.registriesDir);
   const teamsPath = path.join(registryDir, "teams.yml");
-  let teamInput = null;
+  let teamInput: TeamInput | null = null;
   if (!(await fileExists(teamsPath))) {
     teamInput = await resolveTeamInfo(options);
   }
-  // @ts-expect-error TS(2345) FIXME: Argument of type '{ name: any; key: any; } | null'... Remove this comment to see the full error message
   await ensureDefaultRegistries(repoRoot, config, teamInput);
   await ensureDir(path.join(repoRoot, config.dataDir));
   await ensureDir(path.join(repoRoot, config.issuesDir));
   console.log("Initialized issue-as-code config and registries.");
 }
 
-async function resolveTeamInfo(options: $TSFixMe) {
+async function resolveTeamInfo(options: InitOptions): Promise<TeamInput> {
   const nameInput =
     typeof options.teamName === "string" ? options.teamName.trim() : "";
   const keyInput =
@@ -36,12 +48,12 @@ async function resolveTeamInfo(options: $TSFixMe) {
   });
 }
 
-async function promptTeamInfo(seed: $TSFixMe) {
+async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
-  const ask = (question: $TSFixMe) =>
+  const ask = (question: string) =>
     new Promise((resolve) => rl.question(question, resolve));
   let name = seed?.name ? String(seed.name).trim() : "";
   if (!name) {
@@ -71,7 +83,7 @@ async function promptTeamInfo(seed: $TSFixMe) {
   return validateTeamInfo(name, key);
 }
 
-function validateTeamInfo(name: $TSFixMe, key: $TSFixMe) {
+function validateTeamInfo(name: string, key: string): TeamInput {
   const nameSchema = z.string().min(1, "Team name is required.");
   const keySchema = z
     .string()

@@ -1,9 +1,19 @@
-import path from "path";
+import path from "node:path";
 import { loadConfig } from "../config.js";
-import { loadRegistries } from "../domain/registries.js";
+import {
+  loadRegistries,
+  type Registries,
+  type LabelRegistryEntry,
+} from "../domain/registries.js";
 import { readIssue, writeIssueFile, touchUpdatedAt } from "../domain/issue.js";
 
-export async function labelsCommand(options: $TSFixMe) {
+type LabelsOptions = {
+  list?: boolean;
+  identifier?: string;
+  labels?: string;
+};
+
+export async function labelsCommand(options: LabelsOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
@@ -22,10 +32,10 @@ export async function labelsCommand(options: $TSFixMe) {
 
   const labelInputs = options.labels
     .split(",")
-    .map((item: $TSFixMe) => item.trim())
+    .map((item) => item.trim())
     .filter(Boolean);
-  const labelIds: $TSFixMe = [];
-  const labelNames = [];
+  const labelIds: string[] = [];
+  const labelNames: string[] = [];
   for (const labelInput of labelInputs) {
     const label = findLabel(registries, labelInput);
     if (!label) {
@@ -48,7 +58,7 @@ export async function labelsCommand(options: $TSFixMe) {
   console.log(`Updated labels for ${options.identifier}`);
 }
 
-function listLabels(registries: $TSFixMe) {
+function listLabels(registries: Registries) {
   const sorted = [...registries.labels].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -57,12 +67,15 @@ function listLabels(registries: $TSFixMe) {
   }
 }
 
-function findLabel(registries: $TSFixMe, input: $TSFixMe) {
+function findLabel(
+  registries: Registries,
+  input: string,
+): LabelRegistryEntry | null {
   const normalized = input.toLowerCase();
   return (
-    registries.labels.find((label: $TSFixMe) => label.id === input) ||
+    registries.labels.find((label) => label.id === input) ||
     registries.labels.find(
-      (label: $TSFixMe) => label.name.toLowerCase() === normalized,
+      (label) => label.name.toLowerCase() === normalized,
     ) ||
     null
   );

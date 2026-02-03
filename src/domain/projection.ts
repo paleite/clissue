@@ -1,5 +1,5 @@
-import path from "path";
-// @ts-expect-error TS(7016) FIXME: Could not find a declaration file for module 'sql.... Remove this comment to see the full error message
+import path from "node:path";
+import fs from "node:fs/promises";
 import initSqlJs from "sql.js";
 import {
   readDirNames,
@@ -185,13 +185,21 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
     const { attachments } = await readAttachments(issueDir);
     for (const attachment of attachments) {
       const createdAt = attachment.createdAt || attachment.createdAtIso || null;
+      const attachmentTitle =
+        attachment.title ??
+        (attachment.type === "file" ? attachment.fileName : attachment.url) ??
+        null;
+      const attachmentUrl =
+        attachment.type === "url" ? attachment.url : (attachment.url ?? null);
+      const attachmentFilePath =
+        attachment.type === "file" ? attachment.filePath : null;
       insertAttachment.run([
         attachment.id,
         frontMatter.id,
         attachment.type,
-        attachment.title ?? attachment.fileName ?? attachment.url ?? null,
-        attachment.url ?? null,
-        attachment.filePath ?? null,
+        attachmentTitle,
+        attachmentUrl,
+        attachmentFilePath,
         createdAt,
         createdAt,
         attachment.metadata ? JSON.stringify(attachment.metadata) : null,
@@ -211,8 +219,7 @@ export async function rebuildProjection(repoRoot: $TSFixMe, config: $TSFixMe) {
   }
 
   const data = db.export();
-  // @ts-expect-error TS(2345) FIXME: Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
-  await writeText(dbPath, Buffer.from(data), null);
+  await fs.writeFile(dbPath, Buffer.from(data));
   db.close();
   return dbPath;
 }
@@ -227,9 +234,7 @@ export async function searchProjection(
     return [];
   }
   const SQL = await getSql();
-  // @ts-expect-error TS(2345) FIXME: Argument of type 'null' is not assignable to param... Remove this comment to see the full error message
-  const file = await readText(dbPath, null);
-  const data = Buffer.from(file);
+  const data = await fs.readFile(dbPath);
   const db = new SQL.Database(new Uint8Array(data));
   const hasFts = hasFtsTable(db);
   const stmt = hasFts

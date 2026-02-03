@@ -1,4 +1,4 @@
-import path from "path";
+import path from "node:path";
 import { loadConfig } from "../config.js";
 import { readDirNames, fileExists } from "../utils/fs.js";
 import { readIssue } from "../domain/issue.js";
@@ -10,7 +10,7 @@ export async function listCommand() {
   const issueFolders = (await readDirNames(issuesDir)).filter(
     (dir) => dir !== "registry",
   );
-  const rows = [];
+  const rows: Array<{ identifier: string; title: string }> = [];
 
   for (const folder of issueFolders) {
     const issueDir = path.join(issuesDir, folder);
@@ -18,7 +18,10 @@ export async function listCommand() {
       continue;
     }
     const { body, frontMatter } = await readIssue(issueDir);
-    const title = frontMatter?.title ?? extractTitle(body) ?? folder;
+    const title =
+      (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
+      extractTitle(body) ??
+      folder;
     rows.push({ identifier: folder, title });
   }
 
@@ -28,7 +31,7 @@ export async function listCommand() {
   }
 }
 
-function extractTitle(body: $TSFixMe) {
+function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
-  return match ? match[1].trim() : null;
+  return match?.[1]?.trim() ?? null;
 }
