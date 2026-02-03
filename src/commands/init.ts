@@ -16,8 +16,8 @@ type InitOptions = {
 };
 
 type TeamSeed = {
-  name?: string | null;
-  key?: string | null;
+  name?: string | undefined;
+  key?: string | undefined;
 };
 
 const teamSchema = z.object({
@@ -54,8 +54,8 @@ async function resolveTeamInfo(options: InitOptions): Promise<TeamInput> {
   }
 
   return promptTeamInfo({
-    name: nameInput || null,
-    key: keyInput || null,
+    name: nameInput || undefined,
+    key: keyInput || undefined,
   });
 }
 

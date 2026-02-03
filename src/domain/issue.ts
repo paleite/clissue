@@ -13,6 +13,7 @@ import {
   writeText,
 } from "../utils/fs.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
+import { z } from "zod";
 
 const FRONT_MATTER_KEY_ORDER = [
   "identifier",
@@ -52,9 +53,9 @@ export type CodePointer =
   | string
   | {
       path: string;
-      lineStart?: number | null;
-      lineEnd?: number | null;
-      note?: string | null;
+      lineStart?: number | undefined;
+      lineEnd?: number | undefined;
+      note?: string | undefined;
     };
 
 export async function readIssue(issueDir: string): Promise<{
@@ -212,22 +213,7 @@ export function touchUpdatedAt(
 }
 
 export function isScalarOrScalarArray(value: unknown): boolean {
-  if (value === null) {
-    return true;
-  }
-  if (Array.isArray(value)) {
-    return value.every(
-      (item) =>
-        typeof item === "string" ||
-        typeof item === "number" ||
-        typeof item === "boolean" ||
-        item === null,
-    );
-  }
-
-  return (
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "boolean"
-  );
+  const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+  const scalarOrArraySchema = z.union([scalarSchema, z.array(scalarSchema)]);
+  return scalarOrArraySchema.safeParse(value).success;
 }

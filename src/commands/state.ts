@@ -23,6 +23,8 @@ const stateInputSchema = z.object({
   state: z.string().min(1, "Provide --identifier and --state, or use --list."),
 });
 
+const teamIdSchema = z.string().min(1, "Issue front-matter missing teamId.");
+
 export async function stateCommand(options: StateOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
@@ -39,11 +41,7 @@ export async function stateCommand(options: StateOptions) {
   const issueDir = path.join(repoRoot, config.issuesDir, identifier);
   const { frontMatter, body } = await readIssue(issueDir);
 
-  const teamId =
-    typeof frontMatter.teamId === "string" ? frontMatter.teamId : "";
-  if (!teamId) {
-    throw new TypeError("Issue front-matter missing teamId.");
-  }
+  const teamId = teamIdSchema.parse(frontMatter.teamId);
   const state = findState(registries, stateInput, teamId);
   if (!state) {
     throw new RangeError(`Unknown state: ${stateInput}`);

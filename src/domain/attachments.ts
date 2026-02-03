@@ -10,11 +10,11 @@ export type FileAttachment = {
   type: "file";
   filePath: string;
   fileName: string;
-  title?: string | null;
-  url?: string | null;
+  title?: string;
+  url?: string;
   metadata?: unknown;
   source?: unknown;
-  createdAt?: string | null;
+  createdAt?: string;
   createdAtIso: string;
 };
 
@@ -22,10 +22,10 @@ export type UrlAttachment = {
   id: string;
   type: "url";
   url: string;
-  title?: string | null;
+  title?: string;
   metadata?: unknown;
   source?: unknown;
-  createdAt?: string | null;
+  createdAt?: string;
   createdAtIso: string;
 };
 

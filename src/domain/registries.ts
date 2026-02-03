@@ -27,7 +27,7 @@ export type StateRegistryEntry = {
 export type LabelRegistryEntry = {
   id: string;
   name: string;
-  teamId?: string | null;
+  teamId?: string;
 };
 
 export type Registries = {

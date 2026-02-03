@@ -39,15 +39,9 @@ const proposeSchema = z.object({
     .array(
       z.object({
         path: z.string().min(1),
-        lineStart: z
-          .union([z.number().int().positive(), z.null()])
-          .optional()
-          .default(null),
-        lineEnd: z
-          .union([z.number().int().positive(), z.null()])
-          .optional()
-          .default(null),
-        note: z.string().min(1).nullable().optional().default(null),
+        lineStart: z.number().int().positive().optional(),
+        lineEnd: z.number().int().positive().optional(),
+        note: z.string().min(1).optional(),
       }),
     )
     .default([]),
@@ -119,12 +113,12 @@ function buildProposalSchemaJson(config: Config) {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["path", "lineStart", "lineEnd", "note"],
+          required: ["path"],
           properties: {
             path: { type: "string" },
-            lineStart: { type: ["integer", "null"], minimum: 1 },
-            lineEnd: { type: ["integer", "null"], minimum: 1 },
-            note: { type: ["string", "null"] },
+            lineStart: { type: "integer", minimum: 1 },
+            lineEnd: { type: "integer", minimum: 1 },
+            note: { type: "string" },
           },
         },
       },
@@ -435,7 +429,7 @@ function containsPlaceholder(text: string): boolean {
   return /\[PLACEHOLDER FOR AGENTS:/i.test(text);
 }
 
-function templateHasPlaceholders(template?: string | null): boolean {
+function templateHasPlaceholders(template?: string): boolean {
   if (!template) {
     return false;
   }
