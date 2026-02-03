@@ -138,9 +138,7 @@ export async function proposeCommand(options: ProposeOptions) {
   const registries = await loadRegistries(repoRoot, config);
 
   const inputText = await resolveInput(options);
-  if (!inputText || inputText.trim().length === 0) {
-    throw new TypeError("Input text required for propose");
-  }
+  z.string().min(1, "Input text required for propose").parse(inputText?.trim());
 
   const context = {
     input: inputText,

@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { z } from "zod";
+
 import { loadConfig } from "../config.js";
 import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import { getPriorityName, listPriorities } from "../domain/priority.js";
@@ -9,6 +11,17 @@ type PriorityOptions = {
   identifier?: string;
   priority?: string | number;
 };
+
+const priorityInputSchema = z.object({
+  identifier: z
+    .string()
+    .min(1, "Provide --identifier and --priority, or use --list."),
+  priority: z.coerce
+    .number()
+    .int()
+    .min(0, "Priority must be a number between 0 and 4.")
+    .max(4, "Priority must be a number between 0 and 4."),
+});
 
 export async function priorityCommand(options: PriorityOptions) {
   const repoRoot = process.cwd();
@@ -20,16 +33,10 @@ export async function priorityCommand(options: PriorityOptions) {
     return;
   }
 
-  if (!options.identifier || options.priority === undefined) {
-    throw new TypeError("Provide --identifier and --priority, or use --list.");
-  }
+  const { identifier, priority } = priorityInputSchema.parse(options);
+  const value = priority;
 
-  const value = Number(options.priority);
-  if (Number.isNaN(value) || value < 0 || value > 4) {
-    throw new RangeError("Priority must be a number between 0 and 4.");
-  }
-
-  const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
+  const issueDir = path.join(repoRoot, config.issuesDir, identifier);
   const { frontMatter, body } = await readIssue(issueDir);
   const updated = touchUpdatedAt({
     ...frontMatter,
@@ -38,7 +45,7 @@ export async function priorityCommand(options: PriorityOptions) {
   });
   await writeIssueFile(issueDir, updated, body);
   console.log(
-    `Updated priority for ${options.identifier} to ${getPriorityName(value)}`,
+    `Updated priority for ${identifier} to ${getPriorityName(value)}`,
   );
 }
 

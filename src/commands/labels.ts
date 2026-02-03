@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { z } from "zod";
+
 import { loadConfig } from "../config.js";
 import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import {
@@ -14,6 +16,15 @@ type LabelsOptions = {
   labels?: string;
 };
 
+const labelsInputSchema = z.object({
+  identifier: z
+    .string()
+    .min(1, "Provide --identifier and --labels, or use --list."),
+  labels: z
+    .string()
+    .min(1, "Provide --identifier and --labels, or use --list."),
+});
+
 export async function labelsCommand(options: LabelsOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
@@ -25,14 +36,12 @@ export async function labelsCommand(options: LabelsOptions) {
     return;
   }
 
-  if (!options.identifier || !options.labels) {
-    throw new TypeError("Provide --identifier and --labels, or use --list.");
-  }
+  const { identifier, labels } = labelsInputSchema.parse(options);
 
-  const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
+  const issueDir = path.join(repoRoot, config.issuesDir, identifier);
   const { frontMatter, body } = await readIssue(issueDir);
 
-  const labelInputs = options.labels
+  const labelInputs = labels
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
@@ -57,7 +66,7 @@ export async function labelsCommand(options: LabelsOptions) {
     labelNames: sorted.map((item) => item.name),
   });
   await writeIssueFile(issueDir, updated, body);
-  console.log(`Updated labels for ${options.identifier}`);
+  console.log(`Updated labels for ${identifier}`);
 }
 
 function listLabels(registries: Registries) {

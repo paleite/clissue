@@ -96,12 +96,5 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
 }
 
 function validateTeamInfo(name: string, key: string): TeamInput {
-  try {
-    return teamSchema.parse({ name, key });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      throw new TypeError(error.message);
-    }
-    throw error;
-  }
+  return teamSchema.parse({ name, key });
 }

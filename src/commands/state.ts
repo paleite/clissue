@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { z } from "zod";
+
 import { loadConfig } from "../config.js";
 import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
 import {
@@ -14,6 +16,13 @@ type StateOptions = {
   state?: string;
 };
 
+const stateInputSchema = z.object({
+  identifier: z
+    .string()
+    .min(1, "Provide --identifier and --state, or use --list."),
+  state: z.string().min(1, "Provide --identifier and --state, or use --list."),
+});
+
 export async function stateCommand(options: StateOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
@@ -25,11 +34,9 @@ export async function stateCommand(options: StateOptions) {
     return;
   }
 
-  if (!options.identifier || !options.state) {
-    throw new TypeError("Provide --identifier and --state, or use --list.");
-  }
+  const { identifier, state: stateInput } = stateInputSchema.parse(options);
 
-  const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
+  const issueDir = path.join(repoRoot, config.issuesDir, identifier);
   const { frontMatter, body } = await readIssue(issueDir);
 
   const teamId =
@@ -37,9 +44,9 @@ export async function stateCommand(options: StateOptions) {
   if (!teamId) {
     throw new TypeError("Issue front-matter missing teamId.");
   }
-  const state = findState(registries, options.state, teamId);
+  const state = findState(registries, stateInput, teamId);
   if (!state) {
-    throw new RangeError(`Unknown state: ${options.state}`);
+    throw new RangeError(`Unknown state: ${stateInput}`);
   }
 
   const updated = touchUpdatedAt({
@@ -48,7 +55,7 @@ export async function stateCommand(options: StateOptions) {
     stateName: state.name,
   });
   await writeIssueFile(issueDir, updated, body);
-  console.log(`Updated state for ${options.identifier} to ${state.name}`);
+  console.log(`Updated state for ${identifier} to ${state.name}`);
 }
 
 function listStates(registries: Registries) {
