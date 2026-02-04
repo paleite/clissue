@@ -14,6 +14,7 @@ type IssueRow = {
   stateName: string;
   stateType: WorkflowStateIdentifier;
   priority: number;
+  priorityGlyph: string;
   teamId: string;
   labelNames: string[];
   createdAt?: string | undefined;
@@ -254,7 +255,7 @@ function IssueList({
                   <Box flexGrow={1} paddingRight={1}>
                     <Box flexDirection="row" gap={1}>
                       <Box width={columnWidths.priority}>
-                        <Text>{`P${issue.priority}`}</Text>
+                        <Text>{issue.priorityGlyph}</Text>
                       </Box>
                       <Box width={columnWidths.identifier}>
                         <Text>
@@ -263,9 +264,7 @@ function IssueList({
                       </Box>
                       <Box width={columnWidths.state}>
                         <Text color={stateColor}>
-                          {`${stateGlyph} ${issue.stateName}`.padEnd(
-                            columnWidths.state,
-                          )}
+                          {stateGlyph.padEnd(columnWidths.state)}
                         </Text>
                       </Box>
                       <Box flexGrow={1}>
@@ -360,6 +359,7 @@ async function loadGroupedIssues(
       stateName,
       stateType,
       priority,
+      priorityGlyph: getPriorityGlyph(priority),
       teamId: rowTeamId,
       labelNames,
       createdAt,
@@ -450,6 +450,18 @@ const workflowStateToGlyphMap: Record<WorkflowStateIdentifier, string> = {
   unknown: "◌",
 };
 
+const priorityToGlyphMap: Record<number, string> = {
+  0: "⋯",
+  1: "!",
+  2: "▇",
+  3: "▅",
+  4: "▂",
+};
+
+function getPriorityGlyph(priority: number): string {
+  return priorityToGlyphMap[priority] ?? "⋯";
+}
+
 const workflowStateToColorMap: Record<WorkflowStateIdentifier, string> = {
   backlog: "gray",
   todo: "white",
@@ -499,8 +511,10 @@ function computeColumnWidths(groups: GroupedIssues[]) {
   for (const group of groups) {
     for (const issue of group.issues) {
       identifierWidth = Math.max(identifierWidth, issue.identifier.length);
-      const stateLabel = `${getWorkflowStateGlyph(issue.stateType)} ${issue.stateName}`;
-      stateWidth = Math.max(stateWidth, stateLabel.length);
+      stateWidth = Math.max(
+        stateWidth,
+        getWorkflowStateGlyph(issue.stateType).length,
+      );
       if (issue.labelNames.length > 0) {
         labelsWidth = Math.max(labelsWidth, issue.labelNames.join(", ").length);
       }
@@ -510,7 +524,7 @@ function computeColumnWidths(groups: GroupedIssues[]) {
   return {
     priority: 3,
     identifier: Math.max(identifierWidth, 5),
-    state: Math.max(stateWidth, 8),
+    state: Math.max(stateWidth, 1),
     labels: Math.max(labelsWidth, 0),
     date: 6,
   };
