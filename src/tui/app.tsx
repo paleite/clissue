@@ -226,6 +226,9 @@ function Sidebar({
     <Box
       flexDirection="column"
       width={SIDEBAR_WIDTH}
+      minWidth={SIDEBAR_WIDTH}
+      maxWidth={SIDEBAR_WIDTH}
+      flexShrink={0}
       borderStyle="round"
       borderBottom={false}
       borderRight={true}
@@ -470,7 +473,8 @@ function DetailView({
   onScroll: (offset: number) => void;
 }) {
   const { stdout } = useStdout();
-  const height = Math.max(stdout.rows - 6, 6);
+  const totalHeight = stdout.rows ?? 24;
+  const height = Math.max(totalHeight - 2, 4);
 
   if (detail.status === "loading") {
     return <Text>Loading issue…</Text>;
@@ -493,12 +497,22 @@ function DetailView({
   const visible = lines.slice(offset, offset + height);
 
   return (
-    <Box flexDirection="row" height="100%" minHeight="100%">
-      <Box flexDirection="column" flexGrow={1} paddingRight={2}>
+    <Box
+      flexDirection="row"
+      height={totalHeight}
+      minHeight={totalHeight}
+      alignItems="stretch"
+    >
+      <Box
+        flexDirection="column"
+        flexGrow={1}
+        height={totalHeight}
+        paddingRight={2}
+      >
         <Box height={1}>
           <Text bold>{detail.issue.title}</Text>
         </Box>
-        <Box flexDirection="column" flexGrow={1}>
+        <Box flexDirection="column" flexGrow={1} height={height}>
           {visible.map((line, index) => (
             <Box key={`${offset}-${index}`}>{line}</Box>
           ))}
@@ -509,6 +523,7 @@ function DetailView({
         width={PROPERTIES_WIDTH}
         minWidth={PROPERTIES_WIDTH}
         maxWidth={PROPERTIES_WIDTH}
+        height={totalHeight}
         borderStyle="round"
         borderColor="gray"
         padding={1}
