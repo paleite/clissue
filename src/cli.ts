@@ -123,16 +123,19 @@ program
   .description("Show the Issue-as-Code skill")
   .action(skillCommand);
 
-async function main() {
+function main() {
   const hasArgs = process.argv.slice(2).length > 0;
   if (!hasArgs && process.stdin.isTTY && process.stdout.isTTY) {
-    await runTui();
+    runTui();
+
     return;
   }
   program.parse();
 }
 
-main().catch((error) => {
+try {
+  main();
+} catch (error) {
   console.error(error);
   process.exit(1);
-});
+}

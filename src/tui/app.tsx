@@ -1,11 +1,19 @@
 import path from "node:path";
 
-import React from "react";
 import { Box, Text, useApp, useInput, useStdout } from "ink";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { loadConfig } from "../config.js";
-import { loadRegistries } from "../domain/registries.js";
 import { readIssue } from "../domain/issue.js";
+import { loadRegistries } from "../domain/registries.js";
 import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
 
@@ -45,19 +53,22 @@ const PROPERTIES_WIDTH = 30;
 export function App() {
   const { exit } = useApp();
   const { stdout } = useStdout();
-  const [expandedTeams, setExpandedTeams] = React.useState<Set<string>>(
+  const [expandedTeams, setExpandedTeams] = useState<Set<string>>(
     () => new Set(),
   );
-  const [selectedIndex, setSelectedIndex] = React.useState(0);
-  const [view, setView] = React.useState<"list" | "detail">("list");
-  const [detail, setDetail] = React.useState<DetailState>({
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [view, setView] = useState<"list" | "detail">("list");
+  const [detail, setDetail] = useState<DetailState>({
     status: "idle",
   });
-  const [scrollOffset, setScrollOffset] = React.useState(0);
-  const [state, setState] = React.useState<AppState>({ status: "loading" });
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const [state, setState] = useState<AppState>({ status: "loading" });
+  const screenHeight = stdout.rows ?? 24;
 
-  React.useEffect(() => {
-    let isMounted = true;
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
     void (async () => {
       try {
         const repoRoot = process.cwd();
@@ -71,7 +82,7 @@ export function App() {
           registries.states,
           teamId,
         );
-        if (!isMounted) {
+        if (!mountedRef.current) {
           return;
         }
         setExpandedTeams(new Set(teamId ? [teamId] : []));
@@ -84,19 +95,20 @@ export function App() {
           issuesDir,
         });
       } catch (error) {
-        if (!isMounted) {
+        if (!mountedRef.current) {
           return;
         }
         const message = error instanceof Error ? error.message : String(error);
         setState({ status: "error", message });
       }
     })();
+
     return () => {
-      isMounted = false;
+      mountedRef.current = false;
     };
   }, []);
 
-  const issueItems = React.useMemo(() => {
+  const issueItems = useMemo(() => {
     if (state.status !== "ready") {
       return [];
     }
@@ -106,10 +118,11 @@ export function App() {
         items.push({ group: group.title, issue });
       }
     }
+
     return items;
   }, [state]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (selectedIndex >= issueItems.length) {
       setSelectedIndex(issueItems.length === 0 ? 0 : issueItems.length - 1);
     }
@@ -118,6 +131,7 @@ export function App() {
   useInput((input, key) => {
     if (input === "q") {
       exit();
+
       return;
     }
     if (state.status !== "ready") {
@@ -127,6 +141,7 @@ export function App() {
       if (key.escape || key.leftArrow) {
         setView("list");
         setScrollOffset(0);
+
         return;
       }
       if (key.downArrow) {
@@ -134,6 +149,7 @@ export function App() {
       } else if (key.upArrow) {
         setScrollOffset((offset) => Math.max(0, offset - 1));
       }
+
       return;
     }
     if (key.return) {
@@ -141,63 +157,51 @@ export function App() {
       if (selected) {
         void openDetail(selected.issue, state, setDetail, setView);
       }
+
       return;
     }
     if (key.downArrow) {
       setSelectedIndex((idx) =>
         Math.min(idx + 1, Math.max(issueItems.length - 1, 0)),
       );
+
       return;
     }
     if (key.upArrow) {
       setSelectedIndex((idx) => Math.max(idx - 1, 0));
+
       return;
     }
     if (key.rightArrow) {
       setExpandedTeams((prev) => {
         const next = new Set(prev);
         next.add(state.teamId);
+
         return next;
       });
+
       return;
     }
     if (key.leftArrow) {
       setExpandedTeams((prev) => {
         const next = new Set(prev);
         next.delete(state.teamId);
+
         return next;
       });
     }
   });
 
   return (
-    <Box flexDirection="row" height="100%">
-      <Sidebar
-        state={state}
-        expandedTeams={expandedTeams}
-        onToggleTeam={(teamId) => {
-          setExpandedTeams((prev) => {
-            const next = new Set(prev);
-            if (next.has(teamId)) {
-              next.delete(teamId);
-            } else {
-              next.add(teamId);
-            }
-            return next;
-          });
-        }}
-      />
+    <Box flexDirection="row" height={screenHeight}>
+      <Sidebar state={state} expandedTeams={expandedTeams} />
       <Box flexGrow={1} flexDirection="column" paddingLeft={2}>
         {state.status === "loading" && <Text>Loading issues…</Text>}
         {state.status === "error" && (
           <Text color="red">Error: {state.message}</Text>
         )}
         {state.status === "ready" && view === "list" && (
-          <IssueList
-            groups={state.groups}
-            selectedIndex={selectedIndex}
-            issueItems={issueItems}
-          />
+          <IssueList groups={state.groups} selectedIndex={selectedIndex} />
         )}
         {state.status === "ready" && view === "detail" && (
           <DetailView
@@ -214,11 +218,9 @@ export function App() {
 function Sidebar({
   state,
   expandedTeams,
-  onToggleTeam,
 }: {
   state: AppState;
   expandedTeams: Set<string>;
-  onToggleTeam: (teamId: string) => void;
 }) {
   return (
     <Box
@@ -237,6 +239,7 @@ function Sidebar({
         {state.status === "ready" ? (
           state.teams.map((team) => {
             const isExpanded = expandedTeams.has(team.id);
+
             return (
               <Box key={team.id} flexDirection="column" marginBottom={1}>
                 <Text>
@@ -264,17 +267,13 @@ function Sidebar({
 function IssueList({
   groups,
   selectedIndex,
-  issueItems,
 }: {
   groups: GroupedIssues[];
   selectedIndex: number;
-  issueItems: Array<{ group: string; issue: IssueRow }>;
 }) {
-  const columnWidths = React.useMemo(
-    () => computeColumnWidths(groups),
-    [groups],
-  );
+  const columnWidths = useMemo(() => computeColumnWidths(groups), [groups]);
   let cursor = 0;
+
   return (
     <Box flexDirection="column">
       {groups.map((group) => {
@@ -373,8 +372,8 @@ type RelationSummary = {
 async function openDetail(
   issue: IssueRow,
   state: Extract<AppState, { status: "ready" }>,
-  setDetail: React.Dispatch<React.SetStateAction<DetailState>>,
-  setView: React.Dispatch<React.SetStateAction<"list" | "detail">>,
+  setDetail: Dispatch<SetStateAction<DetailState>>,
+  setView: Dispatch<SetStateAction<"list" | "detail">>,
 ) {
   setView("detail");
   setDetail({ status: "loading" });
@@ -457,6 +456,7 @@ async function loadRelations(
       },
     });
   }
+
   return summaries;
 }
 
@@ -470,7 +470,7 @@ function DetailView({
   onScroll: (offset: number) => void;
 }) {
   const { stdout } = useStdout();
-  const height = Math.max((stdout?.rows ?? 24) - 6, 6);
+  const height = Math.max(stdout.rows - 6, 6);
 
   if (detail.status === "loading") {
     return <Text>Loading issue…</Text>;
@@ -485,13 +485,15 @@ function DetailView({
   const lines = renderMarkdownLines(detail.issue.body);
   const maxOffset = Math.max(0, lines.length - height);
   const offset = Math.min(scrollOffset, maxOffset);
-  if (offset !== scrollOffset) {
-    onScroll(offset);
-  }
+  useEffect(() => {
+    if (offset !== scrollOffset) {
+      onScroll(offset);
+    }
+  }, [offset, onScroll, scrollOffset]);
   const visible = lines.slice(offset, offset + height);
 
   return (
-    <Box flexDirection="row" height="100%">
+    <Box flexDirection="row" height="100%" minHeight="100%">
       <Box flexDirection="column" flexGrow={1} paddingRight={2}>
         <Box height={1}>
           <Text bold>{detail.issue.title}</Text>
@@ -505,6 +507,8 @@ function DetailView({
       <Box
         flexDirection="column"
         width={PROPERTIES_WIDTH}
+        minWidth={PROPERTIES_WIDTH}
+        maxWidth={PROPERTIES_WIDTH}
         borderStyle="round"
         borderColor="gray"
         padding={1}
@@ -659,6 +663,7 @@ async function loadGroupedIssues(
       if (bOrder !== undefined) {
         return 1;
       }
+
       return a.title.localeCompare(b.title);
     });
 
@@ -667,6 +672,7 @@ async function loadGroupedIssues(
 
 function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
+
   return match?.[1]?.trim() ?? null;
 }
 
@@ -678,18 +684,20 @@ function formatShortDate(value?: string): string {
   if (Number.isNaN(date.getTime())) {
     return "";
   }
+
   return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
 }
 
-function renderMarkdownLines(markdown: string): React.ReactNode[] {
+function renderMarkdownLines(markdown: string): ReactNode[] {
   const lines = markdown.split("\n");
+
   return lines.map((line, index) => renderMarkdownLine(line, index));
 }
 
-function renderMarkdownLine(line: string, index: number): React.ReactNode {
+function renderMarkdownLine(line: string, index: number): ReactNode {
   if (line.startsWith("> ")) {
     return (
       <Text key={index} color="gray">
@@ -697,15 +705,16 @@ function renderMarkdownLine(line: string, index: number): React.ReactNode {
       </Text>
     );
   }
+
   return <Text key={index}>{renderInlineMarkdown(line)}</Text>;
 }
 
-function renderInlineMarkdown(line: string): React.ReactNode[] {
-  const parts: React.ReactNode[] = [];
+function renderInlineMarkdown(line: string): ReactNode[] {
+  const parts: ReactNode[] = [];
   let remaining = line;
   const patterns: Array<{
     regex: RegExp;
-    render: (text: string) => React.ReactNode;
+    render: (text: string) => ReactNode;
   }> = [
     { regex: /\*\*(.+?)\*\*/, render: (text) => <Text bold>{text}</Text> },
     { regex: /__(.+?)__/, render: (text) => <Text underline>{text}</Text> },
@@ -729,6 +738,7 @@ function renderInlineMarkdown(line: string): React.ReactNode[] {
     parts.push(remaining[0]);
     remaining = remaining.slice(1);
   }
+
   return parts;
 }
 
@@ -812,11 +822,11 @@ function resolveWorkflowStateType(
 }
 
 function getWorkflowStateGlyph(state: WorkflowStateIdentifier): string {
-  return workflowStateToGlyphMap[state] ?? workflowStateToGlyphMap.unknown;
+  return workflowStateToGlyphMap[state];
 }
 
 function getWorkflowStateColor(state: WorkflowStateIdentifier): string {
-  return workflowStateToColorMap[state] ?? workflowStateToColorMap.unknown;
+  return workflowStateToColorMap[state];
 }
 
 function computeColumnWidths(groups: GroupedIssues[]) {
