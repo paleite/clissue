@@ -12,8 +12,12 @@ type IssueRow = {
   identifier: string;
   title: string;
   stateName: string;
+  stateType: WorkflowStateIdentifier;
   priority: number;
   teamId: string;
+  labelNames: string[];
+  createdAt?: string | undefined;
+  updatedAt?: string | undefined;
 };
 
 type GroupedIssues = {
@@ -31,7 +35,7 @@ type AppState =
       groups: GroupedIssues[];
     };
 
-const SIDEBAR_WIDTH = 28;
+const SIDEBAR_WIDTH = 20;
 
 export function App() {
   const { exit } = useApp();
@@ -176,8 +180,12 @@ function Sidebar({
       flexDirection="column"
       width={SIDEBAR_WIDTH}
       borderStyle="round"
+      borderBottom={false}
+      borderRight={true}
+      borderTop={false}
+      borderLeft={false}
       borderColor="gray"
-      padding={1}
+      // padding={0}
     >
       <Text color="gray">Your teams</Text>
       <Box marginTop={1} flexDirection="column">
@@ -217,24 +225,72 @@ function IssueList({
   selectedIndex: number;
   issueItems: Array<{ group: string; issue: IssueRow }>;
 }) {
+  const columnWidths = React.useMemo(
+    () => computeColumnWidths(groups),
+    [groups],
+  );
   let cursor = 0;
   return (
     <Box flexDirection="column">
       {groups.map((group) => {
         return (
           <Box key={group.title} flexDirection="column" marginBottom={1}>
-            <Text color="cyan">{group.title}</Text>
+            <Text color="gray">{group.title}</Text>
             {group.issues.map((issue) => {
               const isSelected = cursor === selectedIndex;
-              const line = `${issue.identifier}  P${issue.priority}  ${issue.title}`;
               cursor += 1;
               const highlightProps = isSelected
                 ? { color: "white", backgroundColor: "blue" }
                 : {};
+              const stateGlyph = getWorkflowStateGlyph(issue.stateType);
+              const stateColor = getWorkflowStateColor(issue.stateType);
+              const labels =
+                issue.labelNames.length > 0 ? issue.labelNames.join(", ") : "";
+              const created = formatShortDate(issue.createdAt);
+              const updated = formatShortDate(issue.updatedAt);
+
               return (
-                <Text key={issue.identifier} {...highlightProps}>
-                  {line}
-                </Text>
+                <Box key={issue.identifier} width="100%" {...highlightProps}>
+                  <Box flexGrow={1} paddingRight={1}>
+                    <Box flexDirection="row" gap={1}>
+                      <Box width={columnWidths.priority}>
+                        <Text>{`P${issue.priority}`}</Text>
+                      </Box>
+                      <Box width={columnWidths.identifier}>
+                        <Text>
+                          {issue.identifier.padEnd(columnWidths.identifier)}
+                        </Text>
+                      </Box>
+                      <Box width={columnWidths.state}>
+                        <Text color={stateColor}>
+                          {`${stateGlyph} ${issue.stateName}`.padEnd(
+                            columnWidths.state,
+                          )}
+                        </Text>
+                      </Box>
+                      <Box flexGrow={1}>
+                        <Text>{issue.title}</Text>
+                      </Box>
+                    </Box>
+                  </Box>
+                  <Box flexDirection="row" justifyContent="flex-end" gap={1}>
+                    <Box width={columnWidths.labels}>
+                      <Text color="gray">
+                        {labels.padEnd(columnWidths.labels)}
+                      </Text>
+                    </Box>
+                    <Box width={columnWidths.date}>
+                      <Text color="gray">
+                        {created.padEnd(columnWidths.date)}
+                      </Text>
+                    </Box>
+                    <Box width={columnWidths.date}>
+                      <Text color="gray">
+                        {updated.padEnd(columnWidths.date)}
+                      </Text>
+                    </Box>
+                  </Box>
+                </Box>
               );
             })}
           </Box>
@@ -270,12 +326,29 @@ async function loadGroupedIssues(
       typeof frontMatter.stateName === "string"
         ? frontMatter.stateName
         : "Unknown";
+    const stateType = resolveWorkflowStateType(
+      states,
+      typeof frontMatter.stateId === "string" ? frontMatter.stateId : "",
+    );
     const priority =
       typeof frontMatter.priority === "number"
         ? frontMatter.priority
         : Number(frontMatter.priority) || 0;
     const rowTeamId =
       typeof frontMatter.teamId === "string" ? frontMatter.teamId : "";
+    const labelNames = Array.isArray(frontMatter.labelNames)
+      ? frontMatter.labelNames.filter(
+          (name): name is string => typeof name === "string",
+        )
+      : [];
+    const createdAt =
+      typeof frontMatter.createdAt === "string"
+        ? frontMatter.createdAt
+        : undefined;
+    const updatedAt =
+      typeof frontMatter.updatedAt === "string"
+        ? frontMatter.updatedAt
+        : undefined;
 
     if (teamId && rowTeamId !== teamId) {
       continue;
@@ -285,8 +358,12 @@ async function loadGroupedIssues(
       identifier: folder,
       title,
       stateName,
+      stateType,
       priority,
       teamId: rowTeamId,
+      labelNames,
+      createdAt,
+      updatedAt,
     });
   }
 
@@ -338,4 +415,103 @@ async function loadGroupedIssues(
 function extractTitle(body: string): string | null {
   const match = body.match(/^#\s+(.+)$/m);
   return match?.[1]?.trim() ?? null;
+}
+
+function formatShortDate(value?: string): string {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+type WorkflowStateIdentifier =
+  | "backlog"
+  | "todo"
+  | "in-progress"
+  | "done"
+  | "canceled"
+  | "duplicate"
+  | "unknown";
+
+const workflowStateToGlyphMap: Record<WorkflowStateIdentifier, string> = {
+  backlog: "◌",
+  todo: "○",
+  "in-progress": "◐",
+  done: "✔",
+  canceled: "Ⓧ",
+  duplicate: "⧉",
+  unknown: "◌",
+};
+
+const workflowStateToColorMap: Record<WorkflowStateIdentifier, string> = {
+  backlog: "gray",
+  todo: "white",
+  "in-progress": "yellow",
+  done: "blue",
+  canceled: "gray",
+  duplicate: "gray",
+  unknown: "gray",
+};
+
+function resolveWorkflowStateType(
+  states: Array<{ id: string; type?: string; name: string }>,
+  stateId: string,
+): WorkflowStateIdentifier {
+  const match = states.find((state) => state.id === stateId);
+  switch (match?.type) {
+    case "backlog":
+      return "backlog";
+    case "unstarted":
+      return "todo";
+    case "started":
+      return "in-progress";
+    case "completed":
+      return "done";
+    case "canceled":
+      return "canceled";
+    case "duplicate":
+      return "duplicate";
+    default:
+      return "unknown";
+  }
+}
+
+function getWorkflowStateGlyph(state: WorkflowStateIdentifier): string {
+  return workflowStateToGlyphMap[state] ?? workflowStateToGlyphMap.unknown;
+}
+
+function getWorkflowStateColor(state: WorkflowStateIdentifier): string {
+  return workflowStateToColorMap[state] ?? workflowStateToColorMap.unknown;
+}
+
+function computeColumnWidths(groups: GroupedIssues[]) {
+  let identifierWidth = 0;
+  let stateWidth = 0;
+  let labelsWidth = 0;
+
+  for (const group of groups) {
+    for (const issue of group.issues) {
+      identifierWidth = Math.max(identifierWidth, issue.identifier.length);
+      const stateLabel = `${getWorkflowStateGlyph(issue.stateType)} ${issue.stateName}`;
+      stateWidth = Math.max(stateWidth, stateLabel.length);
+      if (issue.labelNames.length > 0) {
+        labelsWidth = Math.max(labelsWidth, issue.labelNames.join(", ").length);
+      }
+    }
+  }
+
+  return {
+    priority: 3,
+    identifier: Math.max(identifierWidth, 5),
+    state: Math.max(stateWidth, 8),
+    labels: Math.max(labelsWidth, 0),
+    date: 6,
+  };
 }
