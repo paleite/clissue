@@ -1,10 +1,10 @@
 {
-  "name": "issue-as-code",
+  "name": "clissue",
   "version": "0.1.0",
   "description": "Local-first issue tracking as files",
   "type": "module",
   "bin": {
-    "issue-as-code": "dist/src/cli.js"
+    "clissue": "dist/src/cli.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
