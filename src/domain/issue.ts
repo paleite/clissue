@@ -54,9 +54,9 @@ export type CodePointer =
   | string
   | {
       path: string;
-      lineStart?: number | undefined;
-      lineEnd?: number | undefined;
-      note?: string | undefined;
+      lineStart?: number | null | undefined;
+      lineEnd?: number | null | undefined;
+      note?: string | null | undefined;
     };
 
 export async function readIssue(issueDir: string): Promise<{

@@ -12,10 +12,17 @@ import {
   ensureIssueFolder,
   newIssueId,
   nextIssueNumber,
+  readIssue,
+  touchUpdatedAt,
   writeIssueFile,
 } from "../domain/issue.js";
 import { getPriorityName } from "../domain/priority.js";
 import { loadRegistries } from "../domain/registries.js";
+import {
+  buildRelation,
+  readRelations,
+  writeRelations,
+} from "../domain/relations.js";
 import {
   ensureDir,
   fileExists,
@@ -25,6 +32,15 @@ import {
 } from "../utils/fs.js";
 import { runProviderWithRepair } from "../utils/provider.js";
 
+const RELATION_TYPES = [
+  "blocking",
+  "blocked-by",
+  "related",
+  "duplicate-of",
+] as const;
+
+type RelationType = (typeof RELATION_TYPES)[number];
+
 const proposeSchema = z.object({
   title: z.string().min(10),
   descriptionMarkdown: z.string().default(""),
@@ -33,15 +49,23 @@ const proposeSchema = z.object({
   stateId: z.string().min(1),
   labelIds: z.array(z.string()),
   priority: z.number().int().min(0).max(4),
+  relations: z
+    .array(
+      z.object({
+        type: z.enum(RELATION_TYPES),
+        relatedIdentifier: z.string().min(1),
+      }),
+    )
+    .default([]),
   acceptanceCriteria: z.array(z.string().min(6)).default([]),
   definitionOfDone: z.array(z.string().min(6)).default([]),
   codePointers: z
     .array(
       z.object({
         path: z.string().min(1),
-        lineStart: z.number().int().positive().optional(),
-        lineEnd: z.number().int().positive().optional(),
-        note: z.string().min(1).optional(),
+        lineStart: z.number().int().positive().nullable().optional(),
+        lineEnd: z.number().int().positive().nullable().optional(),
+        note: z.string().min(1).nullable().optional(),
       }),
     )
     .default([]),
@@ -64,6 +88,7 @@ type ProposalPreviewInput = {
   priority: number;
   draftDir: string;
   body: string;
+  relations: ProposePayload["relations"];
 };
 
 type ValidationResult = { ok: true } | { ok: false; error: string };
@@ -82,6 +107,7 @@ function buildProposalSchemaJson(config: Config) {
       "stateId",
       "labelIds",
       "priority",
+      "relations",
       "acceptanceCriteria",
       "definitionOfDone",
       "codePointers",
@@ -97,6 +123,18 @@ function buildProposalSchemaJson(config: Config) {
       stateId: { type: "string" },
       labelIds: { type: "array", items: { type: "string" } },
       priority: { type: "integer", minimum: 0, maximum: 4 },
+      relations: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["type", "relatedIdentifier"],
+          properties: {
+            type: { type: "string", enum: [...RELATION_TYPES] },
+            relatedIdentifier: { type: "string", minLength: 1 },
+          },
+        },
+      },
       acceptanceCriteria: {
         type: "array",
         minItems: minimum.minimumAcceptanceCriteriaCount || 0,
@@ -113,12 +151,12 @@ function buildProposalSchemaJson(config: Config) {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["path"],
+          required: ["path", "lineStart", "lineEnd", "note"],
           properties: {
             path: { type: "string" },
-            lineStart: { type: "integer", minimum: 1 },
-            lineEnd: { type: "integer", minimum: 1 },
-            note: { type: "string" },
+            lineStart: { type: ["integer", "null"], minimum: 1 },
+            lineEnd: { type: ["integer", "null"], minimum: 1 },
+            note: { type: ["string", "null"] },
           },
         },
       },
@@ -234,6 +272,7 @@ export async function proposeCommand(options: ProposeOptions) {
     stateName: state.name,
     labelNames,
     priority: proposal.priority,
+    relations: proposal.relations,
     draftDir,
     body,
   });
@@ -249,6 +288,7 @@ export async function proposeCommand(options: ProposeOptions) {
   await ensureIssueFolder(issueDir);
   await writeIssueFile(issueDir, frontMatter, body);
   await updateIdMap(repoRoot, config, identifier, frontMatter.id as string);
+  await applyRelations(repoRoot, config, identifier, proposal.relations);
 
   console.log(`Created ${identifier}`);
   console.log(`Stored at ${path.join(issueDir, "issue.md")}`);
@@ -261,10 +301,17 @@ function renderProposalPreview({
   stateName,
   labelNames,
   priority,
+  relations,
   draftDir,
   body,
 }: ProposalPreviewInput) {
   const labels = labelNames.length > 0 ? labelNames.join(", ") : "(none)";
+  const relationsText =
+    relations.length > 0
+      ? relations
+          .map((relation) => `${relation.type}:${relation.relatedIdentifier}`)
+          .join(", ")
+      : "(none)";
   console.log("");
   console.log(`Proposal ${identifier}`);
   console.log(`Title: ${title}`);
@@ -272,6 +319,7 @@ function renderProposalPreview({
   console.log(`State: ${stateName}`);
   console.log(`Priority: ${priority}`);
   console.log(`Labels: ${labels}`);
+  console.log(`Relations: ${relationsText}`);
   console.log(`Draft: ${draftDir}/issue.md`);
   console.log("");
   console.log(body.trimEnd());
@@ -437,6 +485,56 @@ function templateHasPlaceholders(template?: string): boolean {
   }
 
   return /\[PLACEHOLDER FOR AGENTS:/i.test(template);
+}
+
+async function applyRelations(
+  repoRoot: string,
+  config: Config,
+  identifier: string,
+  relations: ProposePayload["relations"],
+) {
+  if (relations.length === 0) {
+    return;
+  }
+  const issueDir = path.join(repoRoot, config.issuesDir, identifier);
+  const { frontMatter, body } = await readIssue(issueDir);
+  const { relations: existing } = await readRelations(issueDir);
+  let changed = false;
+
+  for (const relation of relations) {
+    const relatedDir = path.join(
+      repoRoot,
+      config.issuesDir,
+      relation.relatedIdentifier,
+    );
+    if (!(await fileExists(relatedDir))) {
+      console.warn(
+        `Relation skipped: related issue not found (${relation.relatedIdentifier}).`,
+      );
+      continue;
+    }
+    const relatedIssue = await readIssue(relatedDir);
+    const relatedIssueId = (relatedIssue.frontMatter as { id: string }).id;
+    const exists = existing.some(
+      (entry) =>
+        entry.type === relation.type && entry.relatedIssueId === relatedIssueId,
+    );
+    if (!exists) {
+      existing.push(
+        buildRelation({
+          type: relation.type,
+          relatedIssueId,
+        }),
+      );
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    await writeRelations(issueDir, existing);
+    const updated = touchUpdatedAt(frontMatter);
+    await writeIssueFile(issueDir, updated, body);
+  }
 }
 
 async function resolveInput(options: ProposeOptions): Promise<string> {

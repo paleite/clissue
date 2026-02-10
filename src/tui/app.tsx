@@ -47,8 +47,8 @@ type AppState =
       issuesDir: string;
     };
 
-const SIDEBAR_WIDTH = 20;
 const PROPERTIES_WIDTH = 30;
+const EMPTY_GROUPS: GroupedIssues[] = [];
 
 export function App() {
   const { exit } = useApp();
@@ -63,7 +63,7 @@ export function App() {
   });
   const [scrollOffset, setScrollOffset] = useState(0);
   const [state, setState] = useState<AppState>({ status: "loading" });
-  const screenHeight = stdout.rows ?? 24;
+  const screenHeight = stdout.rows;
 
   const mountedRef = useRef(true);
 
@@ -108,19 +108,20 @@ export function App() {
     };
   }, []);
 
+  const groups = state.status === "ready" ? state.groups : EMPTY_GROUPS;
   const issueItems = useMemo(() => {
-    if (state.status !== "ready") {
+    if (groups.length === 0) {
       return [];
     }
     const items: Array<{ group: string; issue: IssueRow }> = [];
-    for (const group of state.groups) {
+    for (const group of groups) {
       for (const issue of group.issues) {
         items.push({ group: group.title, issue });
       }
     }
 
     return items;
-  }, [state]);
+  }, [groups]);
 
   useEffect(() => {
     if (selectedIndex >= issueItems.length) {
@@ -195,7 +196,15 @@ export function App() {
   return (
     <Box flexDirection="row" height={screenHeight}>
       <Sidebar state={state} expandedTeams={expandedTeams} />
-      <Box flexGrow={1} flexDirection="column" paddingLeft={2}>
+      <Box
+        flexGrow={1}
+        flexDirection="column"
+        borderStyle="round"
+        borderColor="gray"
+        padding={1}
+        // marginLeft={0}
+        paddingTop={0}
+      >
         {state.status === "loading" && <Text>Loading issues…</Text>}
         {state.status === "error" && (
           <Text color="red">Error: {state.message}</Text>
@@ -208,6 +217,7 @@ export function App() {
             detail={detail}
             scrollOffset={scrollOffset}
             onScroll={(offset) => setScrollOffset(offset)}
+            viewportHeight={Math.max(screenHeight - 4, 4)}
           />
         )}
       </Box>
@@ -225,17 +235,9 @@ function Sidebar({
   return (
     <Box
       flexDirection="column"
-      width={SIDEBAR_WIDTH}
-      minWidth={SIDEBAR_WIDTH}
-      maxWidth={SIDEBAR_WIDTH}
+      // width={SIDEBAR_WIDTH}
+      // minWidth={SIDEBAR_WIDTH}
       flexShrink={0}
-      borderStyle="round"
-      borderBottom={false}
-      borderRight={true}
-      borderTop={false}
-      borderLeft={false}
-      borderColor="gray"
-      // padding={0}
     >
       <Text color="gray">Your teams</Text>
       <Box marginTop={1} flexDirection="column">
@@ -430,51 +432,69 @@ async function loadRelations(
   issuesDir: string,
 ): Promise<RelationSummary[]> {
   const { relations } = await readRelations(issueDir);
-  const summaries: RelationSummary[] = [];
-  for (const relation of relations) {
-    const targetIdentifier = issueIdMap.get(relation.relatedIssueId);
-    if (!targetIdentifier) {
-      continue;
-    }
-    const targetDir = path.join(issuesDir, targetIdentifier);
-    const { frontMatter } = await readIssue(targetDir);
-    const stateName =
-      typeof frontMatter.stateName === "string"
-        ? frontMatter.stateName
-        : "Unknown";
-    const stateType = resolveWorkflowStateType(
-      [],
-      typeof frontMatter.stateId === "string" ? frontMatter.stateId : "",
-    );
-    const title =
-      (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
-      targetIdentifier;
-    summaries.push({
-      type: relation.type,
-      target: {
-        identifier: targetIdentifier,
-        title,
-        stateName,
-        stateType,
-      },
-    });
-  }
+  const summaries = await Promise.all(
+    relations.map(async (relation) => {
+      const targetIdentifier = issueIdMap.get(relation.relatedIssueId);
+      if (!targetIdentifier) {
+        return null;
+      }
+      const targetDir = path.join(issuesDir, targetIdentifier);
+      const { frontMatter } = await readIssue(targetDir);
+      const stateName =
+        typeof frontMatter.stateName === "string"
+          ? frontMatter.stateName
+          : "Unknown";
+      const stateType = resolveWorkflowStateType(
+        [],
+        typeof frontMatter.stateId === "string" ? frontMatter.stateId : "",
+      );
+      const title =
+        (typeof frontMatter.title === "string"
+          ? frontMatter.title
+          : undefined) ?? targetIdentifier;
 
-  return summaries;
+      return {
+        type: relation.type,
+        target: {
+          identifier: targetIdentifier,
+          title,
+          stateName,
+          stateType,
+        },
+      };
+    }),
+  );
+
+  return summaries.filter(
+    (summary): summary is RelationSummary => summary !== null,
+  );
 }
 
 function DetailView({
   detail,
   scrollOffset,
   onScroll,
+  viewportHeight,
 }: {
   detail: DetailState;
   scrollOffset: number;
   onScroll: (offset: number) => void;
+  viewportHeight: number;
 }) {
-  const { stdout } = useStdout();
-  const totalHeight = stdout.rows ?? 24;
-  const height = Math.max(totalHeight - 2, 4);
+  const height = Math.max(viewportHeight - 2, 3);
+  const lines =
+    detail.status === "ready" ? renderMarkdownLines(detail.issue.body) : [];
+  const maxOffset = Math.max(0, lines.length - height);
+  const offset = Math.min(scrollOffset, maxOffset);
+
+  useEffect(() => {
+    if (detail.status !== "ready") {
+      return;
+    }
+    if (offset !== scrollOffset) {
+      onScroll(offset);
+    }
+  }, [detail.status, offset, onScroll, scrollOffset]);
 
   if (detail.status === "loading") {
     return <Text>Loading issue…</Text>;
@@ -486,29 +506,11 @@ function DetailView({
     return null;
   }
 
-  const lines = renderMarkdownLines(detail.issue.body);
-  const maxOffset = Math.max(0, lines.length - height);
-  const offset = Math.min(scrollOffset, maxOffset);
-  useEffect(() => {
-    if (offset !== scrollOffset) {
-      onScroll(offset);
-    }
-  }, [offset, onScroll, scrollOffset]);
   const visible = lines.slice(offset, offset + height);
 
   return (
-    <Box
-      flexDirection="row"
-      height={totalHeight}
-      minHeight={totalHeight}
-      alignItems="stretch"
-    >
-      <Box
-        flexDirection="column"
-        flexGrow={1}
-        height={totalHeight}
-        paddingRight={2}
-      >
+    <Box flexDirection="row" height="100%" alignItems="stretch">
+      <Box flexDirection="column" flexGrow={1} height="100%" paddingRight={2}>
         <Box height={1}>
           <Text bold>{detail.issue.title}</Text>
         </Box>
@@ -519,45 +521,46 @@ function DetailView({
         </Box>
       </Box>
       <Box
-        flexDirection="column"
+        flexDirection="row"
+        height="100%"
         width={PROPERTIES_WIDTH}
         minWidth={PROPERTIES_WIDTH}
-        maxWidth={PROPERTIES_WIDTH}
-        height={totalHeight}
-        borderStyle="round"
-        borderColor="gray"
-        padding={1}
       >
-        <Text color="gray">Properties</Text>
-        <Box marginTop={1} flexDirection="column">
-          <Text color={getWorkflowStateColor(detail.issue.stateType)}>
-            {`${getWorkflowStateGlyph(detail.issue.stateType)} ${detail.issue.stateName}`}
-          </Text>
-          <Text>
-            {`${getPriorityGlyph(detail.issue.priority)} ${priorityLabel(detail.issue.priority)}`}
-          </Text>
-        </Box>
-        <Box marginTop={1} flexDirection="column">
-          <Text color="gray">Labels</Text>
-          {detail.issue.labels.length === 0 ? (
-            <Text color="gray">None</Text>
-          ) : (
-            detail.issue.labels.map((label) => <Text key={label}>{label}</Text>)
+        <Box borderLeft borderStyle="single" borderColor="gray" height="100%" />
+        <Box flexDirection="column" flexGrow={1} padding={1}>
+          <Text color="gray">Properties</Text>
+          <Box marginTop={1} flexDirection="column">
+            <Text color={getWorkflowStateColor(detail.issue.stateType)}>
+              {`${getWorkflowStateGlyph(detail.issue.stateType)} ${detail.issue.stateName}`}
+            </Text>
+            <Text>
+              {`${getPriorityGlyph(detail.issue.priority)} ${priorityLabel(detail.issue.priority)}`}
+            </Text>
+          </Box>
+          <Box marginTop={1} flexDirection="column">
+            <Text color="gray">Labels</Text>
+            {detail.issue.labels.length === 0 ? (
+              <Text color="gray">None</Text>
+            ) : (
+              detail.issue.labels.map((label) => (
+                <Text key={label}>{label}</Text>
+              ))
+            )}
+          </Box>
+          {detail.issue.relations.length > 0 && (
+            <Box marginTop={1} flexDirection="column">
+              <Text color="gray">Relations</Text>
+              {detail.issue.relations.map((relation, index) => (
+                <Box key={`${relation.type}-${index}`} flexDirection="column">
+                  <Text>{relation.type}</Text>
+                  <Text color="gray">
+                    {`${getWorkflowStateGlyph(relation.target.stateType)} ${relation.target.title}`}
+                  </Text>
+                </Box>
+              ))}
+            </Box>
           )}
         </Box>
-        {detail.issue.relations.length > 0 && (
-          <Box marginTop={1} flexDirection="column">
-            <Text color="gray">Relations</Text>
-            {detail.issue.relations.map((relation, index) => (
-              <Box key={`${relation.type}-${index}`} flexDirection="column">
-                <Text>{relation.type}</Text>
-                <Text color="gray">
-                  {`${getWorkflowStateGlyph(relation.target.stateType)} ${relation.target.title}`}
-                </Text>
-              </Box>
-            ))}
-          </Box>
-        )}
       </Box>
     </Box>
   );
