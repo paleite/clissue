@@ -89,6 +89,7 @@ async function updateIdMap(
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   await ensureDir(path.dirname(idMapPath));
   let current: Record<string, string> = {};
+
   if (await fileExists(idMapPath)) {
     const parsed = JSON.parse(await readText(idMapPath)) as Record<
       string,
@@ -96,6 +97,7 @@ async function updateIdMap(
     >;
     current = parsed;
   }
+
   current[identifier] = issueId;
   await writeText(idMapPath, `${JSON.stringify(current, null, 2)}\n`);
 }

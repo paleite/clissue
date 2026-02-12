@@ -39,10 +39,12 @@ export async function listCommand() {
     if (!(await fileExists(path.join(issueDir, "issue.md")))) {
       continue;
     }
+
     const { body, frontMatter } = await readIssue(issueDir);
     if (typeof frontMatter.id === "string") {
       issueIdMap.set(frontMatter.id, folder);
     }
+
     const title =
       (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
       extractTitle(body) ??
@@ -94,6 +96,7 @@ export async function listCommand() {
           if (!identifier) {
             return null;
           }
+
           const stateType = issueStateTypeMap.get(identifier) ?? "unknown";
           const stateGlyph = getWorkflowStateGlyph(stateType);
 
@@ -119,9 +122,11 @@ export async function listCommand() {
         a.folder.localeCompare(b.folder)
       );
     }
+
     if (aOrder !== undefined) {
       return -1;
     }
+
     if (bOrder !== undefined) {
       return 1;
     }

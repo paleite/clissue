@@ -39,8 +39,6 @@ const RELATION_TYPES = [
   "duplicate-of",
 ] as const;
 
-type RelationType = (typeof RELATION_TYPES)[number];
-
 const proposeSchema = z.object({
   title: z.string().min(10),
   descriptionMarkdown: z.string().default(""),
@@ -210,15 +208,18 @@ export async function proposeCommand(options: ProposeOptions) {
   if (!proposal) {
     throw new TypeError("Provider returned invalid payload after retries.");
   }
+
   enforceMinimums(config, proposal);
   const team = registries.teams.find((item) => item.id === proposal.teamId);
   if (team?.key !== proposal.teamKey) {
     throw new RangeError("Proposed team does not match registries");
   }
+
   const state = registries.states.find((item) => item.id === proposal.stateId);
   if (state?.teamId !== team.id) {
     throw new RangeError("Proposed state does not belong to team");
   }
+
   for (const labelId of proposal.labelIds) {
     if (!registries.labels.some((item) => item.id === labelId)) {
       throw new RangeError(`Unknown labelId in proposal: ${labelId}`);
@@ -336,6 +337,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
       `Proposal description too short (${proposal.descriptionMarkdown.length} < ${minimum.minimumDescriptionCharacters}).`,
     );
   }
+
   if (
     minimum.minimumAcceptanceCriteriaCount &&
     proposal.acceptanceCriteria.length < minimum.minimumAcceptanceCriteriaCount
@@ -344,6 +346,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
       `Not enough acceptance criteria (${proposal.acceptanceCriteria.length} < ${minimum.minimumAcceptanceCriteriaCount}).`,
     );
   }
+
   if (
     minimum.minimumDefinitionOfDoneCount &&
     proposal.definitionOfDone.length < minimum.minimumDefinitionOfDoneCount
@@ -352,6 +355,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
       `Not enough definition of done items (${proposal.definitionOfDone.length} < ${minimum.minimumDefinitionOfDoneCount}).`,
     );
   }
+
   const shortAc = proposal.acceptanceCriteria.find(
     (item) => item.trim().length < 6,
   );
@@ -360,6 +364,7 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
       "Acceptance criteria items must be at least 6 characters.",
     );
   }
+
   const shortDod = proposal.definitionOfDone.find(
     (item) => item.trim().length < 6,
   );
@@ -368,15 +373,19 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
       "Definition of done items must be at least 6 characters.",
     );
   }
+
   const placeholderAc = proposal.acceptanceCriteria.find((item) =>
     /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
+
   if (placeholderAc) {
     throw new TypeError("Acceptance criteria contains placeholder text.");
   }
+
   const placeholderDod = proposal.definitionOfDone.find((item) =>
     /\[PLACEHOLDER FOR AGENTS:/i.test(item),
   );
+
   if (placeholderDod) {
     throw new TypeError("Definition of done contains placeholder text.");
   }
@@ -385,9 +394,11 @@ function enforceMinimums(config: Config, proposal: ProposePayload) {
 function buildDescriptionMarkdown(config: Config, proposal: ProposePayload) {
   const template = config.proposalTemplateMarkdown;
   const base = (proposal.descriptionMarkdown || "").trim();
+
   if (!base) {
     return template || "";
   }
+
   const acceptance = proposal.acceptanceCriteria
     .map((item) => `- [ ] ${item}`)
     .join("\n");
@@ -395,9 +406,11 @@ function buildDescriptionMarkdown(config: Config, proposal: ProposePayload) {
     .map((item) => `- [ ] ${item}`)
     .join("\n");
   let result = base;
+
   if (!/##\\s+Acceptance criteria/i.test(result)) {
     result = `${result.trimEnd()}\n\n## Acceptance criteria\n${acceptance}\n`;
   }
+
   if (!/##\\s+Definition of done/i.test(result)) {
     result = `${result.trimEnd()}\n\n## Definition of done\n${definition}\n`;
   }
@@ -410,13 +423,16 @@ function validateProposalPayload(
   config: Config,
 ): ValidationResult {
   const result = proposeSchema.safeParse(payload);
+
   if (!result.success) {
     return { ok: false, error: result.error.message };
   }
+
   const proposal = result.data;
   const enforceDetailed =
     config.proposalQualityProfile === "detailed" ||
     templateHasPlaceholders(config.proposalTemplateMarkdown);
+
   if (enforceDetailed) {
     if (containsPlaceholder(proposal.descriptionMarkdown)) {
       return {
@@ -424,6 +440,7 @@ function validateProposalPayload(
         error: "Description contains placeholder text. Fill the sections.",
       };
     }
+
     const missing = findEmptySections(proposal.descriptionMarkdown, [
       "Background",
       "Problem",
@@ -433,6 +450,7 @@ function validateProposalPayload(
       "Verification",
       "Risks / Rollback",
     ]);
+
     if (missing.length > 0) {
       return {
         ok: false,
@@ -448,6 +466,7 @@ function findEmptySections(markdown: string, headings: string[]): string[] {
   const missing: string[] = [];
   for (const heading of headings) {
     const content = extractSection(markdown, heading);
+
     if (!content || content.replaceAll(/\s+/g, " ").trim().length < 10) {
       missing.push(heading);
     }
@@ -462,6 +481,7 @@ function extractSection(markdown: string, heading: string): string {
     "mi",
   );
   const match = new RegExp(pattern).exec(markdown);
+
   if (!match) {
     return "";
   }
@@ -496,6 +516,7 @@ async function applyRelations(
   if (relations.length === 0) {
     return;
   }
+
   const issueDir = path.join(repoRoot, config.issuesDir, identifier);
   const { frontMatter, body, rawYaml } = await readIssue(issueDir);
   const { relations: existing } = await readRelations(issueDir);
@@ -507,18 +528,21 @@ async function applyRelations(
       config.issuesDir,
       relation.relatedIdentifier,
     );
+
     if (!(await fileExists(relatedDir))) {
       console.warn(
         `Relation skipped: related issue not found (${relation.relatedIdentifier}).`,
       );
       continue;
     }
+
     const relatedIssue = await readIssue(relatedDir);
     const relatedIssueId = (relatedIssue.frontMatter as { id: string }).id;
     const exists = existing.some(
       (entry) =>
         entry.type === relation.type && entry.relatedIssueId === relatedIssueId,
     );
+
     if (!exists) {
       existing.push(
         buildRelation({
@@ -541,12 +565,15 @@ async function resolveInput(options: ProposeOptions): Promise<string> {
   if (options.input) {
     return options.input;
   }
+
   if (options.file) {
     return fs.readFile(options.file, "utf8");
   }
+
   if (process.stdin.isTTY) {
     return "";
   }
+
   const chunks: Uint8Array[] = [];
   for await (const chunk of process.stdin as AsyncIterable<Uint8Array>) {
     chunks.push(chunk);
@@ -580,6 +607,7 @@ async function updateIdMap(
   const idMapPath = path.join(repoRoot, config.dataDir, "issue-ids.json");
   await ensureDir(path.dirname(idMapPath));
   let current: Record<string, string> = {};
+
   if (await fileExists(idMapPath)) {
     const parsed = JSON.parse(await readText(idMapPath)) as Record<
       string,
@@ -587,6 +615,7 @@ async function updateIdMap(
     >;
     current = parsed;
   }
+
   current[identifier] = issueId;
   await writeText(idMapPath, `${JSON.stringify(current, null, 2)}\n`);
 }

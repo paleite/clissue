@@ -91,6 +91,7 @@ export function orderedFrontMatter(frontMatter: IssueFrontMatter) {
       ordered[key] = frontMatter[key];
     }
   }
+
   for (const key of Object.keys(frontMatter)) {
     if (!Object.hasOwn(ordered, key)) {
       ordered[key] = frontMatter[key];
@@ -133,6 +134,7 @@ export async function nextIssueNumber(
     if (parts[0] !== teamKey) {
       continue;
     }
+
     const parsed = Number(parts[1]);
     if (!Number.isNaN(parsed) && parsed > max) {
       max = parsed;
@@ -164,6 +166,7 @@ export function ensureIssueBodyTemplate({
   if (descriptionMarkdown?.trim()) {
     return appendCodePointers(descriptionMarkdown, codePointers);
   }
+
   const pointersSection = formatCodePointers(codePointers);
 
   return `## Problem\n\n## Expected\n\n## Repro\n\n## Notes\n\n${pointersSection}`;
@@ -176,6 +179,7 @@ export function appendCodePointers(
   if (!codePointers || codePointers.length === 0) {
     return body;
   }
+
   const pointersSection = formatCodePointers(codePointers);
   if (body.includes("## Code pointers")) {
     return `${body}\n\n${pointersSection}`;
@@ -188,6 +192,7 @@ function formatCodePointers(codePointers?: CodePointer[]): string {
   if (!codePointers || codePointers.length === 0) {
     return "## Code pointers\n";
   }
+
   const lines = codePointers.map(
     (pointer) => `- ${formatCodePointer(pointer)}`,
   );
@@ -199,14 +204,17 @@ function formatCodePointer(pointer: CodePointer): string {
   if (typeof pointer === "string") {
     return pointer;
   }
+
   const lineStart = pointer.lineStart ?? null;
   const lineEnd = pointer.lineEnd ?? null;
   let range = "";
+
   if (lineStart && lineEnd) {
     range = `:${lineStart}-${lineEnd}`;
   } else if (lineStart) {
     range = `:${lineStart}`;
   }
+
   const note = pointer.note ? ` (${pointer.note})` : "";
 
   return `${pointer.path}${range}${note}`;

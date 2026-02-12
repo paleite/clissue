@@ -102,6 +102,7 @@ async function buildIssueIdMap(
     if (!(await fileExists(issuePath))) {
       continue;
     }
+
     try {
       const { frontMatter } = await readIssue(issueDir);
       const id = getString(frontMatter.id);
@@ -276,6 +277,7 @@ async function removeEmptyYaml(filePath: string, key: string): Promise<void> {
   if (!(await fileExists(filePath))) {
     return;
   }
+
   const raw = await readText(filePath);
   const parsed = parseYaml<Record<string, unknown>>(raw) ?? {};
   const value = parsed[key];
@@ -306,6 +308,7 @@ function validateFrontMatter(frontMatter: IssueFrontMatter) {
       errors.push({ field, message: `Missing required field: ${field}` });
     }
   }
+
   const identifier = getString(frontMatter.identifier);
   if (identifier && !IDENTIFIER_REGEX.test(identifier)) {
     errors.push({
@@ -313,6 +316,7 @@ function validateFrontMatter(frontMatter: IssueFrontMatter) {
       message: "Identifier does not match required format",
     });
   }
+
   for (const [key, value] of Object.entries(frontMatter)) {
     if (!isScalarOrScalarArray(value)) {
       errors.push({
@@ -374,6 +378,7 @@ function diagnosticsForTeam(
       },
     ];
   }
+
   if (getString(frontMatter.teamKey) !== team.key) {
     return [
       {
@@ -404,6 +409,7 @@ function diagnosticsForState(
       },
     ];
   }
+
   if (team && state.teamId !== team.id) {
     return [
       {
@@ -413,6 +419,7 @@ function diagnosticsForState(
       },
     ];
   }
+
   if (getString(frontMatter.stateName) !== state.name) {
     return [
       {
@@ -422,6 +429,7 @@ function diagnosticsForState(
       },
     ];
   }
+
   if (!state.type) {
     return [
       {
@@ -431,6 +439,8 @@ function diagnosticsForState(
       },
     ];
   }
+
+  // TODO: This should be a constant somewhere instead
   const allowedTypes = [
     "triage",
     "backlog",
@@ -511,6 +521,7 @@ function validateLabelOrdering(
       message: "labelNames do not match labelIds",
     });
   }
+
   const sortedNames = [...labelNames].sort((a, b) => a.localeCompare(b));
   if (labelNames.join("::") !== sortedNames.join("::")) {
     diagnostics.push({
@@ -519,6 +530,7 @@ function validateLabelOrdering(
       message: "labelNames are not sorted",
     });
   }
+
   if (!Array.isArray(frontMatter.labelNames)) {
     diagnostics.push({
       level: "error",
@@ -535,10 +547,12 @@ function applyFixes(frontMatter: IssueFrontMatter, registries: RegistryLists) {
   const team = registries.teams.find(
     (item) => item.id === getString(frontMatter.teamId),
   );
+
   if (team && getString(frontMatter.teamKey) !== team.key) {
     frontMatter.teamKey = team.key;
     changed = true;
   }
+
   const state = registries.states.find(
     (item) => item.id === getString(frontMatter.stateId),
   );
@@ -564,6 +578,7 @@ function applyFixes(frontMatter: IssueFrontMatter, registries: RegistryLists) {
     frontMatter.labelNames = sortedNames;
     changed = true;
   }
+
   if (
     getStringArray(frontMatter.labelIds).join("::") !== sortedIds.join("::")
   ) {
@@ -590,6 +605,7 @@ async function validateRelations(
   if (!(await fileExists(relationsPath))) {
     return diagnostics;
   }
+
   const raw = await readText(relationsPath);
   const parsed = parseYaml<{ relations?: IssueRelation[] }>(raw) ?? {};
   const relations = parsed.relations ?? [];
@@ -602,6 +618,7 @@ async function validateRelations(
 
     return diagnostics;
   }
+
   for (const relation of relations) {
     if (!relation.relatedIssueId) {
       diagnostics.push({
@@ -611,6 +628,7 @@ async function validateRelations(
       });
       continue;
     }
+
     const exists = issueIdMap.has(relation.relatedIssueId);
     if (!exists) {
       diagnostics.push({
@@ -632,6 +650,7 @@ async function validateAttachments(
   if (!(await fileExists(attachmentsPath))) {
     return diagnostics;
   }
+
   const raw = await readText(attachmentsPath);
   const parsed = parseYaml<{ attachments?: Attachment[] }>(raw) ?? {};
   const attachments = parsed.attachments ?? [];

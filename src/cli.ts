@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-import { Command } from "commander";
 
+import { Command } from "commander";
+import { z } from "zod";
+
+import packageJson from "../package.json" with { type: "json" };
 import { attachCommand } from "./commands/attach.js";
 import { initCommand } from "./commands/init.js";
 import { labelsCommand } from "./commands/labels.js";
@@ -17,12 +20,20 @@ import { skillCommand } from "./commands/skill.js";
 import { stateCommand } from "./commands/state.js";
 import { runTui } from "./tui/run.js";
 
+const packageJsonSchema = z.object({
+  description: z.string().min(1),
+  name: z.string().min(1),
+  version: z.string().min(1),
+});
+
+const validatedPackageJson = packageJsonSchema.parse(packageJson);
+
 const program = new Command();
 
 program
-  .name("clissue")
-  .description("Local-first issue tracking as files")
-  .version("0.1.0");
+  .name(validatedPackageJson.name)
+  .description(validatedPackageJson.description)
+  .version(validatedPackageJson.version);
 
 program
   .command("init")
@@ -130,6 +141,7 @@ function main() {
 
     return;
   }
+
   program.parse();
 }
 

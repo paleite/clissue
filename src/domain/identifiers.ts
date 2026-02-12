@@ -6,6 +6,7 @@ export function parseIdentifier(
   if (!IDENTIFIER_REGEX.test(identifier)) {
     return null;
   }
+
   const [teamKey, numberPart] = identifier.split("-");
   if (!teamKey || !numberPart) {
     return null;

@@ -62,10 +62,12 @@ function findBoundaryLine(markdown: string, fromIndex: number) {
     if (boundary) {
       return boundary;
     }
+
     const nextNewline = markdown.indexOf("\n", cursor);
     if (nextNewline === -1) {
       break;
     }
+
     cursor = nextNewline + 1;
   }
 

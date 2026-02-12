@@ -151,6 +151,7 @@ export async function rebuildProjection(
   for (const team of teams) {
     insertTeam.run([team.id, team.key, team.name]);
   }
+
   for (const state of states) {
     insertState.run([
       state.id,
@@ -160,6 +161,7 @@ export async function rebuildProjection(
       state.position,
     ]);
   }
+
   for (const label of labels) {
     insertLabel.run([label.id, label.name, label.teamId ?? null]);
   }
@@ -173,6 +175,7 @@ export async function rebuildProjection(
     if (!(await fileExists(path.join(issueDir, "issue.md")))) {
       continue;
     }
+
     const { frontMatter, body } = await readIssue(issueDir);
     const identifierValue =
       typeof frontMatter.identifier === "string"
@@ -199,12 +202,14 @@ export async function rebuildProjection(
       const rowidResult = db.exec("SELECT last_insert_rowid() AS id");
       const firstRow = rowidResult[0];
       let rowid: unknown = undefined;
+
       if (firstRow && firstRow.values.length > 0) {
         const firstValues = firstRow.values[0];
         if (firstValues && firstValues.length > 0) {
           rowid = firstValues[0];
         }
       }
+
       if (rowid !== undefined) {
         insertFts.run([rowid, frontMatter.identifier, title, description]);
       }
@@ -268,6 +273,7 @@ export async function searchProjection(
   if (!(await fileExists(dbPath))) {
     return [];
   }
+
   const SQL = await getSql();
   const data = await fs.readFile(dbPath);
   const db = new SQL.Database(new Uint8Array(data)) as unknown as SqlDatabase;
@@ -287,12 +293,14 @@ export async function searchProjection(
         WHERE identifier LIKE ? OR title LIKE ? OR description LIKE ?
         LIMIT 50
       `);
+
   if (hasFts) {
     stmt.bind([query]);
   } else {
     const like = `%${query}%`;
     stmt.bind([like, like, like]);
   }
+
   const results: SearchResult[] = [];
   while (stmt.step()) {
     const row = stmt.getAsObject();
@@ -303,6 +311,7 @@ export async function searchProjection(
       title,
     });
   }
+
   stmt.free();
   db.close();
 

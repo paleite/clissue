@@ -38,6 +38,7 @@ export async function initCommand(options: InitOptions = {}) {
   if (!(await fileExists(teamsPath))) {
     teamInput = await resolveTeamInfo(options);
   }
+
   await ensureDefaultRegistries(repoRoot, config, teamInput);
   await ensureDir(path.join(repoRoot, config.dataDir));
   await ensureDir(path.join(repoRoot, config.issuesDir));
@@ -70,12 +71,14 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
   if (!name) {
     name = String(await ask("Team name: ")).trim();
   }
+
   const nameSchema = z.string().min(1, "Team name is required.");
   const parsedName = nameSchema.safeParse(name);
   if (!parsedName.success) {
     rl.close();
     throw new TypeError(parsedName.error.message);
   }
+
   const suggested =
     name
       .replaceAll(/[^A-Za-z]/g, "")
@@ -90,6 +93,7 @@ async function promptTeamInfo(seed: TeamSeed): Promise<TeamInput> {
     const answer = String(await ask(keyPrompt)).trim();
     key = (answer || suggested).toUpperCase();
   }
+
   rl.close();
 
   return validateTeamInfo(name, key);

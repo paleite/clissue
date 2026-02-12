@@ -60,6 +60,7 @@ let counter = 0;
 try {
   counter = Number(fs.readFileSync(counterPath, "utf8")) || 0;
 } catch {}
+
 counter += 1;
 fs.writeFileSync(counterPath, String(counter));
 if (counter === 1) {

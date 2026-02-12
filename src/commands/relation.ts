@@ -46,6 +46,7 @@ export async function relationCommand(options: RelationOptions) {
         relation.type === options.type &&
         relation.relatedIssueId === relatedIssueId,
     );
+
     if (!exists) {
       relations.push(buildRelation({ type: options.type, relatedIssueId }));
       await writeRelations(issueDir, relations);

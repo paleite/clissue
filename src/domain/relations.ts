@@ -18,6 +18,7 @@ export async function readRelations(
   if (!(await fileExists(relationsPath))) {
     return { relations: [] };
   }
+
   const raw = await readText(relationsPath);
   const parsed = parseYaml<{ relations?: IssueRelation[] }>(raw) ?? {};
 
@@ -29,6 +30,7 @@ export async function writeRelations(
   relations: IssueRelation[],
 ): Promise<void> {
   const relationsPath = path.join(issueDir, "relations.yml");
+
   if (relations.length === 0) {
     if (await fileExists(relationsPath)) {
       await fs.unlink(relationsPath);
@@ -36,6 +38,7 @@ export async function writeRelations(
 
     return;
   }
+
   const content = stringifyYaml({ relations });
   await writeText(relationsPath, content);
 }

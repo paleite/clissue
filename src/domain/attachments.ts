@@ -38,6 +38,7 @@ export async function readAttachments(
   if (!(await fileExists(attachmentsPath))) {
     return { attachments: [] };
   }
+
   const raw = await readText(attachmentsPath);
   const parsed = parseYaml<{ attachments?: Attachment[] }>(raw) ?? {};
 
@@ -56,6 +57,7 @@ export async function writeAttachments(
 
     return;
   }
+
   const content = stringifyYaml({ attachments });
   await writeText(attachmentsPath, content);
 }

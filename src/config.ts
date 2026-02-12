@@ -28,6 +28,7 @@ export async function loadConfig(
   if (!(await fileExists(configPath))) {
     return { config: DEFAULT_CONFIG, configPath };
   }
+
   const raw = await readText(configPath);
   const parsed = JSON.parse(raw) as Partial<Config> & {
     minimumProposal?: Partial<Config["minimumProposal"]>;
@@ -52,5 +53,6 @@ export async function writeDefaultConfig(repoRoot: string): Promise<void> {
   if (await fileExists(configPath)) {
     return;
   }
+
   await writeText(configPath, `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`);
 }

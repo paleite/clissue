@@ -82,9 +82,11 @@ export function App() {
           registries.states,
           teamId,
         );
+
         if (!mountedRef.current) {
           return;
         }
+
         setExpandedTeams(new Set(teamId ? [teamId] : []));
         setState({
           status: "ready",
@@ -98,6 +100,7 @@ export function App() {
         if (!mountedRef.current) {
           return;
         }
+
         const message = error instanceof Error ? error.message : String(error);
         setState({ status: "error", message });
       }
@@ -113,6 +116,7 @@ export function App() {
     if (groups.length === 0) {
       return [];
     }
+
     const items: Array<{ group: string; issue: IssueRow }> = [];
     for (const group of groups) {
       for (const issue of group.issues) {
@@ -135,9 +139,11 @@ export function App() {
 
       return;
     }
+
     if (state.status !== "ready") {
       return;
     }
+
     if (view === "detail") {
       if (key.escape || key.leftArrow) {
         setView("list");
@@ -145,6 +151,7 @@ export function App() {
 
         return;
       }
+
       if (key.downArrow) {
         setScrollOffset((offset) => offset + 1);
       } else if (key.upArrow) {
@@ -153,14 +160,17 @@ export function App() {
 
       return;
     }
+
     if (key.return) {
       const selected = issueItems[selectedIndex];
+
       if (selected) {
         void openDetail(selected.issue, state, setDetail, setView);
       }
 
       return;
     }
+
     if (key.downArrow) {
       setSelectedIndex((idx) =>
         Math.min(idx + 1, Math.max(issueItems.length - 1, 0)),
@@ -168,11 +178,13 @@ export function App() {
 
       return;
     }
+
     if (key.upArrow) {
       setSelectedIndex((idx) => Math.max(idx - 1, 0));
 
       return;
     }
+
     if (key.rightArrow) {
       setExpandedTeams((prev) => {
         const next = new Set(prev);
@@ -183,6 +195,7 @@ export function App() {
 
       return;
     }
+
     if (key.leftArrow) {
       setExpandedTeams((prev) => {
         const next = new Set(prev);
@@ -438,6 +451,7 @@ async function loadRelations(
       if (!targetIdentifier) {
         return null;
       }
+
       const targetDir = path.join(issuesDir, targetIdentifier);
       const { frontMatter } = await readIssue(targetDir);
       const stateName =
@@ -491,6 +505,7 @@ function DetailView({
     if (detail.status !== "ready") {
       return;
     }
+
     if (offset !== scrollOffset) {
       onScroll(offset);
     }
@@ -499,9 +514,11 @@ function DetailView({
   if (detail.status === "loading") {
     return <Text>Loading issue…</Text>;
   }
+
   if (detail.status === "error") {
     return <Text color="red">Error: {detail.message}</Text>;
   }
+
   if (detail.status !== "ready") {
     return null;
   }
@@ -588,10 +605,12 @@ async function loadGroupedIssues(
     if (!(await fileExists(path.join(issueDir, "issue.md")))) {
       continue;
     }
+
     const { frontMatter, body } = await readIssue(issueDir);
     if (typeof frontMatter.id === "string") {
       issueIdMap.set(frontMatter.id, folder);
     }
+
     const title =
       (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
       extractTitle(body) ??
@@ -675,9 +694,11 @@ async function loadGroupedIssues(
       if (aOrder !== undefined && bOrder !== undefined) {
         return aOrder - bOrder;
       }
+
       if (aOrder !== undefined) {
         return -1;
       }
+
       if (bOrder !== undefined) {
         return 1;
       }
@@ -698,6 +719,7 @@ function formatShortDate(value?: string): string {
   if (!value) {
     return "";
   }
+
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return "";
@@ -743,6 +765,7 @@ function renderInlineMarkdown(line: string): ReactNode[] {
     let matched = false;
     for (const pattern of patterns) {
       const match = pattern.regex.exec(remaining);
+
       if (match && match.index === 0) {
         parts.push(pattern.render(match[1] ?? ""));
         remaining = remaining.slice(match[0].length);
@@ -750,9 +773,11 @@ function renderInlineMarkdown(line: string): ReactNode[] {
         break;
       }
     }
+
     if (matched) {
       continue;
     }
+
     parts.push(remaining[0]);
     remaining = remaining.slice(1);
   }
@@ -859,6 +884,7 @@ function computeColumnWidths(groups: GroupedIssues[]) {
         stateWidth,
         getWorkflowStateGlyph(issue.stateType).length,
       );
+
       if (issue.labelNames.length > 0) {
         labelsWidth = Math.max(labelsWidth, issue.labelNames.join(", ").length);
       }

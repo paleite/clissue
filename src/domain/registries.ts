@@ -106,6 +106,7 @@ export async function ensureDefaultRegistries(
         "Team name and key required to initialize teams registry.",
       );
     }
+
     const teamsDoc = stringifyYaml({
       teams: [
         {

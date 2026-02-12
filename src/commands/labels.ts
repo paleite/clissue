@@ -52,6 +52,7 @@ export async function labelsCommand(options: LabelsOptions) {
     if (!label) {
       throw new RangeError(`Unknown label: ${labelInput}`);
     }
+
     labelIds.push(label.id);
     labelNames.push(label.name);
   }

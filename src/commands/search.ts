@@ -31,6 +31,7 @@ export async function searchCommand(options: SearchOptions) {
 
     return;
   }
+
   for (const result of results) {
     console.log(`${result.identifier} ${result.title}`);
   }
@@ -53,11 +54,13 @@ async function fallbackSearch(
     if (!(await fileExists(issuePath))) {
       continue;
     }
+
     const { body, frontMatter } = await readIssue(issueDir);
     const title =
       (typeof frontMatter.title === "string" ? frontMatter.title : undefined) ??
       extractTitle(body) ??
       folder;
+
     if (`${folder} ${title} ${body}`.toLowerCase().includes(lowered)) {
       matches.push({ identifier: folder, title });
     }

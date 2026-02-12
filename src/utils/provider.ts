@@ -85,6 +85,7 @@ export async function runProviderWithRepair({
       lastStdout,
       lastStderr,
     );
+
     if (parsed.ok) {
       return {
         payload: parsed.payload,
@@ -92,6 +93,7 @@ export async function runProviderWithRepair({
         stderr: lastStderr,
       };
     }
+
     lastError = parsed.error;
   }
 
@@ -134,6 +136,7 @@ async function readRawOutput(
   if (await fileExists(outputFilePath)) {
     rawOutput = await readText(outputFilePath);
   }
+
   if ((!rawOutput || rawOutput.trim().length === 0) && lastStdout.trim()) {
     rawOutput = lastStdout;
   }
@@ -149,8 +152,10 @@ function parseAndValidate(
 ): { ok: true; payload: unknown } | { ok: false; error: string } {
   try {
     const payload: unknown = JSON.parse(rawOutput);
+
     if (typeof validate === "function") {
       const validation = validate(payload);
+
       if (!validation.ok) {
         return {
           ok: false,
@@ -174,6 +179,7 @@ function truncate(value: string, maxLength = 500): string {
   if (!value) {
     return "";
   }
+
   if (value.length <= maxLength) {
     return value;
   }
