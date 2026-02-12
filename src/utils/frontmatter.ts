@@ -1,4 +1,4 @@
-import YAML from "yaml";
+import YAML, { type Node } from "yaml";
 
 import { parseYaml, stringifyYaml } from "./yaml.js";
 
@@ -42,7 +42,7 @@ export function mergeFrontMatterYaml(
 ): string {
   const doc = YAML.parseDocument(existingYaml, {
     keepSourceTokens: true,
-  }) as YAML.Document<unknown>;
+  }) as YAML.Document<Node>;
   const root = doc.contents;
   if (!root || !YAML.isMap(root)) {
     return stringifyYaml(updatedFrontMatter);

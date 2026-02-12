@@ -1,0 +1,232 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { attachCommand } from "../src/commands/attach.js";
+import { listCommand } from "../src/commands/list.js";
+import { priorityCommand } from "../src/commands/priority.js";
+import { relationCommand } from "../src/commands/relation.js";
+import { stateCommand } from "../src/commands/state.js";
+import {
+  createIssueFrontMatter,
+  readIssue,
+  writeIssueFile,
+} from "../src/domain/issue.js";
+import { readRelations } from "../src/domain/relations.js";
+import { ensureDir, writeText } from "../src/utils/fs.js";
+
+async function setupRepo() {
+  const repoRoot = await fs.mkdtemp(
+    path.join(os.tmpdir(), "clissue-commands-"),
+  );
+  await writeText(
+    path.join(repoRoot, "clissue.config.json"),
+    `${JSON.stringify(
+      {
+        providerCommandTemplate: "",
+        maximumProviderRetries: 1,
+        confidenceThreshold: 0.7,
+        dataDir: ".clissue",
+        registriesDir: "issues/registry",
+        issuesDir: "issues",
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const registryDir = path.join(repoRoot, "issues/registry");
+  await ensureDir(registryDir);
+  await writeText(
+    path.join(registryDir, "teams.yml"),
+    "teams:\n  - id: team-1\n    key: ALE\n    name: Alpha\n",
+  );
+  await writeText(
+    path.join(registryDir, "workflow-states.yml"),
+    "states:\n  - id: state-1\n    teamId: team-1\n    name: Todo\n    type: unstarted\n    position: 1\n  - id: state-2\n    teamId: team-1\n    name: In Progress\n    type: started\n    position: 2\n  - id: state-3\n    teamId: team-1\n    name: Done\n    type: completed\n    position: 3\n",
+  );
+  await writeText(
+    path.join(registryDir, "issue-labels.yml"),
+    "labels:\n  - id: label-1\n    name: bug\n  - id: label-2\n    name: ui\n",
+  );
+
+  return repoRoot;
+}
+
+async function writeIssue(
+  repoRoot: string,
+  identifier: string,
+  input?: {
+    id?: string;
+    stateId?: string;
+    stateName?: string;
+    priority?: number;
+    title?: string;
+    teamId?: string;
+    labelNames?: string[];
+    body?: string;
+  },
+) {
+  const issueDir = path.join(repoRoot, "issues", identifier);
+  await ensureDir(issueDir);
+  const frontMatter = createIssueFrontMatter({
+    identifier,
+    title: input?.title ?? identifier,
+    teamKey: "ALE",
+    stateName: input?.stateName ?? "Todo",
+    labelNames: input?.labelNames ?? [],
+    id: input?.id ?? identifier.toLowerCase(),
+    teamId: input?.teamId ?? "team-1",
+    stateId: input?.stateId ?? "state-1",
+    labelIds: [],
+    priority: input?.priority ?? 0,
+    priorityName: "No priority",
+    createdAt: "2026-02-01T00:00:00.000Z",
+    updatedAt: "2026-02-01T00:00:00.000Z",
+  });
+  await writeIssueFile(
+    issueDir,
+    frontMatter,
+    input?.body ?? "## Problem\n\nSample body.\n",
+  );
+  await writeText(path.join(issueDir, "relations.yml"), "relations: []\n");
+  await writeText(path.join(issueDir, "attachments.yml"), "attachments: []\n");
+
+  return issueDir;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("commands", () => {
+  it("lists priorities and updates issue priority", async () => {
+    const repoRoot = await setupRepo();
+    await writeIssue(repoRoot, "ALE-1");
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await priorityCommand({ list: true });
+    expect(logSpy.mock.calls.some((call) => call[0] === "0: No priority")).toBe(
+      true,
+    );
+
+    await priorityCommand({ identifier: "ALE-1", priority: "2" });
+    const issue = await readIssue(path.join(repoRoot, "issues", "ALE-1"));
+    expect(issue.frontMatter.priority).toBe(2);
+    expect(issue.frontMatter.priorityName).toBe("High");
+  });
+
+  it("lists states and updates state by name", async () => {
+    const repoRoot = await setupRepo();
+    await writeIssue(repoRoot, "ALE-1");
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await stateCommand({ list: true });
+    expect(
+      logSpy.mock.calls.some((call) =>
+        String(call[0]).includes("In Progress (started) [state-2]"),
+      ),
+    ).toBe(true);
+
+    await stateCommand({ identifier: "ALE-1", state: "In Progress" });
+    const issue = await readIssue(path.join(repoRoot, "issues", "ALE-1"));
+    expect(issue.frontMatter.stateId).toBe("state-2");
+    expect(issue.frontMatter.stateName).toBe("In Progress");
+  });
+
+  it("adds deduplicated relations and removes them", async () => {
+    const repoRoot = await setupRepo();
+    await writeIssue(repoRoot, "ALE-1", { id: "issue-1" });
+    await writeIssue(repoRoot, "ALE-2", { id: "issue-2" });
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await relationCommand({
+      identifier: "ALE-1",
+      relatedIdentifier: "ALE-2",
+      type: "blocked-by",
+    });
+    await relationCommand({
+      identifier: "ALE-1",
+      relatedIdentifier: "ALE-2",
+      type: "blocked-by",
+    });
+
+    const issueDir = path.join(repoRoot, "issues", "ALE-1");
+    const afterAdd = await readRelations(issueDir);
+    expect(afterAdd.relations).toHaveLength(1);
+    expect(afterAdd.relations[0]?.relatedIssueId).toBe("issue-2");
+
+    await relationCommand({
+      identifier: "ALE-1",
+      relatedIdentifier: "ALE-2",
+      type: "blocked-by",
+      remove: true,
+    });
+    const afterRemove = await readRelations(issueDir);
+    expect(afterRemove.relations).toHaveLength(0);
+  });
+
+  it("attaches url and file entries", async () => {
+    const repoRoot = await setupRepo();
+    const issueDir = await writeIssue(repoRoot, "ALE-1");
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await attachCommand({ identifier: "ALE-1", url: "https://example.com" });
+    const sourcePath = path.join(repoRoot, "screenshot.png");
+    await writeText(sourcePath, "binary-placeholder");
+    await attachCommand({ identifier: "ALE-1", file: sourcePath });
+
+    const attachmentsRaw = await fs.readFile(
+      path.join(issueDir, "attachments.yml"),
+      "utf8",
+    );
+    expect(attachmentsRaw).toContain("type: url");
+    expect(attachmentsRaw).toContain("https://example.com");
+    expect(attachmentsRaw).toContain("type: file");
+    expect(attachmentsRaw).toContain("attachments/screenshot.png");
+    expect(
+      await fs
+        .stat(path.join(issueDir, "attachments", "screenshot.png"))
+        .then(() => true)
+        .catch(() => false),
+    ).toBe(true);
+  });
+
+  it("lists issues with labels, state glyphs, and blocked-by details", async () => {
+    const repoRoot = await setupRepo();
+    await writeIssue(repoRoot, "ALE-1", {
+      id: "issue-1",
+      title: "Fix knobs",
+      priority: 2,
+      labelNames: ["bug", "ui"],
+    });
+    await writeIssue(repoRoot, "ALE-2", {
+      id: "issue-2",
+      title: "Render stable footer",
+      stateId: "state-3",
+      stateName: "Done",
+      priority: 1,
+    });
+    await writeText(
+      path.join(repoRoot, "issues", "ALE-1", "relations.yml"),
+      "relations:\n  - relationId: rel-1\n    type: blocked-by\n    relatedIssueId: issue-2\n",
+    );
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await listCommand();
+
+    const lines = logSpy.mock.calls.map((call) => String(call[0]));
+    expect(lines.some((line) => line.includes("ALE-1"))).toBe(true);
+    expect(lines.some((line) => line.includes("[labels: bug, ui]"))).toBe(true);
+    expect(lines.some((line) => line.includes("(blocked by: ✓ ALE-2)"))).toBe(
+      true,
+    );
+  });
+});
