@@ -20,13 +20,13 @@ import { runTui } from "./tui/run.js";
 const program = new Command();
 
 program
-  .name("issue-as-code")
+  .name("clissue")
   .description("Local-first issue tracking as files")
   .version("0.1.0");
 
 program
   .command("init")
-  .description("Initialize issue-as-code repo config and registries")
+  .description("Initialize clissue repo config and registries")
   .option("--team-name <teamName>", "Team name (if teams registry is missing)")
   .option("--team-key <teamKey>", "Team key (if teams registry is missing)")
   .action(initCommand);
@@ -120,7 +120,7 @@ program
 
 program
   .command("skill")
-  .description("Show the Issue-as-Code skill")
+  .description("Show the clissue skill")
   .action(skillCommand);
 
 function main() {

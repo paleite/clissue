@@ -16,9 +16,7 @@ import {
 import { ensureDir, writeText } from "../src/utils/fs.js";
 
 async function setupRepo() {
-  const repoRoot = await fs.mkdtemp(
-    path.join(os.tmpdir(), "issue-as-code-proj-"),
-  );
+  const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "clissue-proj-"));
   await ensureDir(path.join(repoRoot, "issues"));
   const registryDir = path.join(repoRoot, "issues/registry");
   await ensureDir(registryDir);
@@ -42,7 +40,7 @@ describe("projection", () => {
   it("rebuilds and searches", async () => {
     const repoRoot = await setupRepo();
     const config = {
-      dataDir: ".issue-as-code",
+      dataDir: ".clissue",
       registriesDir: "issues/registry",
       issuesDir: "issues",
     };

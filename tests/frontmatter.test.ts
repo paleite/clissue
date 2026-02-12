@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { createIssueFrontMatter } from "../src/domain/issue.js";
-import { serializeFrontMatter } from "../src/utils/frontmatter.js";
+import {
+  mergeFrontMatterYaml,
+  parseFrontMatter,
+  serializeFrontMatter,
+} from "../src/utils/frontmatter.js";
 
 const baseFrontMatter = {
   identifier: "ALE-1",
@@ -25,5 +29,41 @@ describe("front-matter formatting", () => {
     const first = serializeFrontMatter(frontMatter, "## Problem\n");
     const second = serializeFrontMatter(frontMatter, "## Problem\n");
     expect(first).toBe(second);
+  });
+
+  it("keeps comments, key ordering, and unknown keys when updating", () => {
+    const original = `# file comment
+identifier: ALE-1
+# user note
+customMeta: keep-me
+priority: 0
+`;
+    const updated = mergeFrontMatterYaml(original, {
+      identifier: "ALE-1",
+      customMeta: "keep-me",
+      priority: 2,
+      priorityName: "High",
+    });
+
+    expect(updated).toContain("# file comment");
+    expect(updated).toContain("# user note");
+    expect(updated).toContain("customMeta: keep-me");
+    expect(updated.indexOf("customMeta")).toBeLessThan(
+      updated.indexOf("priority: 2"),
+    );
+  });
+
+  it("parses front-matter with comments", () => {
+    const markdown = `---
+# human comment
+identifier: ALE-1
+---
+
+## Problem
+`;
+    const parsed = parseFrontMatter(markdown);
+
+    expect(parsed.frontMatter).toEqual({ identifier: "ALE-1" });
+    expect(parsed.rawYaml).toContain("# human comment");
   });
 });

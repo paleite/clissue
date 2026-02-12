@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "issue-as-code",
+      "name": "clissue",
       "dependencies": {
         "@babel/core": "^7.29.0",
         "@babel/preset-env": "^7.29.0",

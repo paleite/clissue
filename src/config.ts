@@ -6,7 +6,7 @@ export const DEFAULT_CONFIG = {
   providerCommandTemplate: String.raw`codex exec --color never --output-schema {{schemaFilePath}} --output-last-message {{outputFilePath}} "You are a code-aware issue refinement engine. You must output valid JSON only.\nRead the content of the file at: {{inputFilePath}}\nRead the JSON schema at: {{schemaFilePath}}\nReturn ONLY a single JSON object matching the schema below. No markdown. No commentary.\n\nRules:\n- Do not include extra keys.\n- If uncertain, use reasonable defaults.\n- Use empty strings/arrays when unknown.\n- If priority is not clearly inferable from the input, set it to 0 (No priority).\n- If a relationship is clearly implied (blocking, blocked-by, related, duplicate-of), include it in the relations array with the related issue identifier.\n\n{{repairInstruction}}"`,
   maximumProviderRetries: 2,
   confidenceThreshold: 0.75,
-  dataDir: ".issue-as-code",
+  dataDir: ".clissue",
   registriesDir: "issues/registry",
   issuesDir: "issues",
   proposalQualityProfile: "detailed",
@@ -24,7 +24,7 @@ export type Config = typeof DEFAULT_CONFIG;
 export async function loadConfig(
   repoRoot: string,
 ): Promise<{ config: Config; configPath: string }> {
-  const configPath = path.join(repoRoot, "issue-as-code.config.json");
+  const configPath = path.join(repoRoot, "clissue.config.json");
   if (!(await fileExists(configPath))) {
     return { config: DEFAULT_CONFIG, configPath };
   }
@@ -48,7 +48,7 @@ export async function loadConfig(
 }
 
 export async function writeDefaultConfig(repoRoot: string): Promise<void> {
-  const configPath = path.join(repoRoot, "issue-as-code.config.json");
+  const configPath = path.join(repoRoot, "clissue.config.json");
   if (await fileExists(configPath)) {
     return;
   }

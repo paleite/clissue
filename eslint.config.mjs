@@ -14,14 +14,7 @@ import globals from "globals";
 import { configs as tseslintConfigs } from "typescript-eslint";
 
 export default defineConfig([
-  {
-    ignores: [
-      "**/coverage/**",
-      "**/dist/**",
-      "**/node_modules/**",
-      "**/.turbo/**",
-    ],
-  },
+  { ignores: ["**/coverage/**", "**/dist/**", "**/node_modules/**"] },
 
   eslint.configs.recommended,
   ...tseslintConfigs.recommended,
@@ -61,9 +54,7 @@ export default defineConfig([
   reactPlugin.configs.flat["jsx-runtime"],
   {
     files: ["src/tui/**/*.{jsx,tsx}"],
-    plugins: {
-      "react-hooks": reactHooks,
-    },
+    plugins: { "react-hooks": reactHooks },
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
@@ -136,11 +127,7 @@ export default defineConfig([
       "object-shorthand": "warn",
       "padding-line-between-statements": [
         "warn",
-        {
-          blankLine: "always",
-          prev: "*",
-          next: "return",
-        },
+        { blankLine: "always", prev: "*", next: "return" },
       ],
       "import-x/extensions": ["error", "never", { json: "always" }],
     },
@@ -164,9 +151,7 @@ export default defineConfig([
 
   {
     files: ["**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
-    rules: {
-      "import-x/first": "off",
-    },
+    rules: { "import-x/first": "off" },
   },
 
   {

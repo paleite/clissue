@@ -25,7 +25,7 @@ export async function relationCommand(options: RelationOptions) {
     options.relatedIdentifier,
   );
 
-  const { frontMatter, body } = await readIssue(issueDir);
+  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
   const relatedIssue = await readIssue(relatedDir);
 
   const { relations } = await readRelations(issueDir);
@@ -53,7 +53,7 @@ export async function relationCommand(options: RelationOptions) {
   }
 
   const updated = touchUpdatedAt(frontMatter);
-  await writeIssueFile(issueDir, updated, body);
+  await writeIssueFile(issueDir, updated, body, rawYaml);
   console.log(
     `Relation ${options.remove ? "removed" : "added"} for ${options.identifier}`,
   );

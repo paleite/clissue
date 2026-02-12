@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { Config } from "../config.js";
 import { fileExists, readDirNames, readText, writeText } from "../utils/fs.js";
-import { parseYaml, stringifyYaml } from "../utils/yaml.js";
+import { parseYaml } from "../utils/yaml.js";
 import type { Attachment } from "./attachments.js";
 import { IDENTIFIER_REGEX } from "./identifiers.js";
 import {
@@ -228,26 +228,15 @@ async function lintIssueFolder({
     ...labelDiagnostics.map((diag) => ({ ...diag, filePath: issuePath })),
   );
 
-  const formattingDiagnostics = validateFrontMatterFormatting(
-    frontMatter,
-    rawYaml,
-  );
-  diagnostics.push(
-    ...formattingDiagnostics.map((diag) => ({
-      ...diag,
-      filePath: issuePath,
-    })),
-  );
-
   if (shouldFix) {
     const fixed = applyFixes(frontMatter, registries);
-    const needsFormatFix = formattingDiagnostics.length > 0;
-    if (fixed.changed || needsFormatFix) {
+    if (fixed.changed) {
       const updatedFrontMatter = touchUpdatedAt(fixed.frontMatter);
       await writeIssueFile(
         issueDir,
         orderedFrontMatter(updatedFrontMatter),
         body,
+        rawYaml,
       );
     }
   }
@@ -334,28 +323,6 @@ function validateFrontMatter(frontMatter: IssueFrontMatter) {
   }
 
   return errors;
-}
-
-function validateFrontMatterFormatting(
-  frontMatter: IssueFrontMatter,
-  rawYaml: string | null,
-): DiagnosticBase[] {
-  const diagnostics: DiagnosticBase[] = [];
-  if (!rawYaml) {
-    return diagnostics;
-  }
-  const normalized = orderedFrontMatter(frontMatter);
-  const serialized = `${stringifyYaml(normalized).trimEnd()}\n`;
-  const rawNormalized = `${rawYaml.trimEnd()}\n`;
-  if (serialized !== rawNormalized) {
-    diagnostics.push({
-      level: "error",
-      field: "frontMatter",
-      message: "Front-matter is not deterministically formatted",
-    });
-  }
-
-  return diagnostics;
 }
 
 function validateRegistryReferences(

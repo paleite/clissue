@@ -39,7 +39,7 @@ export async function labelsCommand(options: LabelsOptions) {
   const { identifier, labels } = labelsInputSchema.parse(options);
 
   const issueDir = path.join(repoRoot, config.issuesDir, identifier);
-  const { frontMatter, body } = await readIssue(issueDir);
+  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
 
   const labelInputs = labels
     .split(",")
@@ -65,7 +65,7 @@ export async function labelsCommand(options: LabelsOptions) {
     labelIds: sorted.map((item) => item.id),
     labelNames: sorted.map((item) => item.name),
   });
-  await writeIssueFile(issueDir, updated, body);
+  await writeIssueFile(issueDir, updated, body, rawYaml);
   console.log(`Updated labels for ${identifier}`);
 }
 

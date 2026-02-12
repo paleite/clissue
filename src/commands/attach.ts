@@ -21,7 +21,7 @@ export async function attachCommand(options: AttachOptions) {
   const { config } = await loadConfig(repoRoot);
   const issueDir = path.join(repoRoot, config.issuesDir, options.identifier);
 
-  const { frontMatter, body } = await readIssue(issueDir);
+  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
   const { attachments } = await readAttachments(issueDir);
   const createdAtIso = nowIso();
 
@@ -41,6 +41,6 @@ export async function attachCommand(options: AttachOptions) {
 
   await writeAttachments(issueDir, attachments);
   const updated = touchUpdatedAt(frontMatter);
-  await writeIssueFile(issueDir, updated, body);
+  await writeIssueFile(issueDir, updated, body, rawYaml);
   console.log(`Attachment added to ${options.identifier}`);
 }

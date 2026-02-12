@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import {
+  mergeFrontMatterYaml,
   parseFrontMatter,
   serializeFrontMatter,
 } from "../utils/frontmatter.js";
@@ -103,9 +104,13 @@ export async function writeIssueFile(
   issueDir: string,
   frontMatter: IssueFrontMatter,
   body: string,
+  rawYaml?: string | null,
 ) {
   const issuePath = path.join(issueDir, "issue.md");
-  const content = serializeFrontMatter(orderedFrontMatter(frontMatter), body);
+  const yaml = rawYaml ? mergeFrontMatterYaml(rawYaml, frontMatter) : undefined;
+  const content = yaml
+    ? serializeFrontMatterFromYaml(yaml, body)
+    : serializeFrontMatter(orderedFrontMatter(frontMatter), body);
   await writeText(issuePath, content);
 }
 
@@ -218,4 +223,11 @@ export function isScalarOrScalarArray(value: unknown): boolean {
   const scalarOrArraySchema = z.union([scalarSchema, z.array(scalarSchema)]);
 
   return scalarOrArraySchema.safeParse(value).success;
+}
+
+function serializeFrontMatterFromYaml(yamlText: string, body: string): string {
+  const normalizedYaml = yamlText.endsWith("\n") ? yamlText : `${yamlText}\n`;
+  const normalizedBody = body.endsWith("\n") ? body : `${body}\n`;
+
+  return `---\n${normalizedYaml}---\n\n${normalizedBody}`;
 }

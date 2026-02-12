@@ -37,13 +37,13 @@ export async function priorityCommand(options: PriorityOptions) {
   const value = priority;
 
   const issueDir = path.join(repoRoot, config.issuesDir, identifier);
-  const { frontMatter, body } = await readIssue(issueDir);
+  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
   const updated = touchUpdatedAt({
     ...frontMatter,
     priority: value,
     priorityName: getPriorityName(value),
   });
-  await writeIssueFile(issueDir, updated, body);
+  await writeIssueFile(issueDir, updated, body, rawYaml);
   console.log(
     `Updated priority for ${identifier} to ${getPriorityName(value)}`,
   );

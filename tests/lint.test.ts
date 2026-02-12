@@ -10,15 +10,15 @@ import { serializeFrontMatter } from "../src/utils/frontmatter.js";
 import { ensureDir, writeText } from "../src/utils/fs.js";
 
 async function setupRepo() {
-  const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "issue-as-code-"));
+  const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "clissue-"));
   await writeText(
-    path.join(repoRoot, "issue-as-code.config.json"),
+    path.join(repoRoot, "clissue.config.json"),
     `${JSON.stringify(
       {
         providerCommandTemplate: "",
         maximumProviderRetries: 1,
         confidenceThreshold: 0.7,
-        dataDir: ".issue-as-code",
+        dataDir: ".clissue",
         registriesDir: "issues/registry",
         issuesDir: "issues",
       },
@@ -78,7 +78,7 @@ describe("lint", () => {
     const diagnostics = await lintRepo(
       repoRoot,
       {
-        dataDir: ".issue-as-code",
+        dataDir: ".clissue",
         registriesDir: "issues/registry",
         issuesDir: "issues",
       },
@@ -123,7 +123,7 @@ describe("lint", () => {
     const diagnostics = await lintRepo(
       repoRoot,
       {
-        dataDir: ".issue-as-code",
+        dataDir: ".clissue",
         registriesDir: "issues/registry",
         issuesDir: "issues",
       },

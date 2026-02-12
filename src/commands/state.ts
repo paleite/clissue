@@ -39,7 +39,7 @@ export async function stateCommand(options: StateOptions) {
   const { identifier, state: stateInput } = stateInputSchema.parse(options);
 
   const issueDir = path.join(repoRoot, config.issuesDir, identifier);
-  const { frontMatter, body } = await readIssue(issueDir);
+  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
 
   const teamId = teamIdSchema.parse(frontMatter.teamId);
   const state = findState(registries, stateInput, teamId);
@@ -52,7 +52,7 @@ export async function stateCommand(options: StateOptions) {
     stateId: state.id,
     stateName: state.name,
   });
-  await writeIssueFile(issueDir, updated, body);
+  await writeIssueFile(issueDir, updated, body, rawYaml);
   console.log(`Updated state for ${identifier} to ${state.name}`);
 }
 

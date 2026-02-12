@@ -41,7 +41,7 @@ export async function initCommand(options: InitOptions = {}) {
   await ensureDefaultRegistries(repoRoot, config, teamInput);
   await ensureDir(path.join(repoRoot, config.dataDir));
   await ensureDir(path.join(repoRoot, config.issuesDir));
-  console.log("Initialized issue-as-code config and registries.");
+  console.log("Initialized clissue config and registries.");
 }
 
 async function resolveTeamInfo(options: InitOptions): Promise<TeamInput> {

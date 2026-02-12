@@ -497,7 +497,7 @@ async function applyRelations(
     return;
   }
   const issueDir = path.join(repoRoot, config.issuesDir, identifier);
-  const { frontMatter, body } = await readIssue(issueDir);
+  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
   const { relations: existing } = await readRelations(issueDir);
   let changed = false;
 
@@ -533,7 +533,7 @@ async function applyRelations(
   if (changed) {
     await writeRelations(issueDir, existing);
     const updated = touchUpdatedAt(frontMatter);
-    await writeIssueFile(issueDir, updated, body);
+    await writeIssueFile(issueDir, updated, body, rawYaml);
   }
 }
 

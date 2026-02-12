@@ -37,7 +37,7 @@ async function getSql(): Promise<SqlJsStatic> {
 }
 
 export function projectionPath(repoRoot: string, config: ProjectionConfig) {
-  return path.join(repoRoot, config.dataDir, "issue-as-code.sqlite");
+  return path.join(repoRoot, config.dataDir, "clissue.sqlite");
 }
 
 export async function rebuildProjection(

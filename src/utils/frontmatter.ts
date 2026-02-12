@@ -1,3 +1,5 @@
+import YAML from "yaml";
+
 import { parseYaml, stringifyYaml } from "./yaml.js";
 
 const FRONT_MATTER_BOUNDARY = "---";
@@ -7,19 +9,19 @@ export function parseFrontMatter(markdown: string): {
   body: string;
   rawYaml: string | null;
 } {
-  if (!markdown.startsWith(FRONT_MATTER_BOUNDARY)) {
+  const firstBoundary = matchBoundaryLine(markdown, 0);
+  if (!firstBoundary || firstBoundary.start !== 0) {
     return { frontMatter: null, body: markdown, rawYaml: null };
   }
-  const parts = markdown.split(/^---\s*$/m);
-  if (parts.length < 3) {
+
+  const secondBoundary = findBoundaryLine(markdown, firstBoundary.end);
+  if (!secondBoundary) {
     throw new SyntaxError("Invalid front-matter boundaries");
   }
-  const yamlBlock = (parts[1] ?? "").replace(/^\n/, "");
-  if (containsYamlComment(yamlBlock)) {
-    throw new SyntaxError("Front-matter contains comments");
-  }
+
+  const yamlBlock = markdown.slice(firstBoundary.end, secondBoundary.start);
   const frontMatter = parseYaml(yamlBlock);
-  const body = parts.slice(2).join("---").replace(/^\n/, "");
+  const body = markdown.slice(secondBoundary.end).replace(/^\n/, "");
 
   return { frontMatter, body, rawYaml: yamlBlock };
 }
@@ -34,21 +36,56 @@ export function serializeFrontMatter(
   return `${FRONT_MATTER_BOUNDARY}\n${yamlText}${FRONT_MATTER_BOUNDARY}\n\n${normalizedBody}`;
 }
 
-function containsYamlComment(yamlBlock: string) {
-  const lines = yamlBlock.split("\n");
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("#")) {
-      return true;
-    }
-    const hashIndex = line.indexOf("#");
-    if (hashIndex !== -1) {
-      const before = line.slice(0, hashIndex);
-      if (before.trim() !== "") {
-        return true;
-      }
-    }
+export function mergeFrontMatterYaml(
+  existingYaml: string,
+  updatedFrontMatter: Record<string, unknown>,
+): string {
+  const doc = YAML.parseDocument(existingYaml, {
+    keepSourceTokens: true,
+  }) as YAML.Document<unknown>;
+  const root = doc.contents;
+  if (!root || !YAML.isMap(root)) {
+    return stringifyYaml(updatedFrontMatter);
   }
 
-  return false;
+  for (const [key, value] of Object.entries(updatedFrontMatter)) {
+    root.set(key, value);
+  }
+
+  return doc.toString();
+}
+
+function findBoundaryLine(markdown: string, fromIndex: number) {
+  let cursor = fromIndex;
+  while (cursor < markdown.length) {
+    const boundary = matchBoundaryLine(markdown, cursor);
+    if (boundary) {
+      return boundary;
+    }
+    const nextNewline = markdown.indexOf("\n", cursor);
+    if (nextNewline === -1) {
+      break;
+    }
+    cursor = nextNewline + 1;
+  }
+
+  return null;
+}
+
+function matchBoundaryLine(markdown: string, start: number) {
+  if (start > 0 && markdown[start - 1] !== "\n") {
+    return null;
+  }
+
+  const newlineIndex = markdown.indexOf("\n", start);
+  const lineEnd = newlineIndex === -1 ? markdown.length : newlineIndex;
+  const line = markdown.slice(start, lineEnd).replace(/\r$/, "");
+  if (!/^---\s*$/.test(line)) {
+    return null;
+  }
+
+  return {
+    start,
+    end: newlineIndex === -1 ? markdown.length : newlineIndex + 1,
+  };
 }
