@@ -40,6 +40,10 @@ program
   .description("Initialize clissue repo config and registries")
   .option("--team-name <teamName>", "Team name (if teams registry is missing)")
   .option("--team-key <teamKey>", "Team key (if teams registry is missing)")
+  .option(
+    "--upgrade",
+    "Add new config defaults and migrate old built-in prompt overrides",
+  )
   .action(initCommand);
 
 program
@@ -63,7 +67,12 @@ program
   .option("--fix", "Auto-fix lint issues when possible")
   .action(lintCommand);
 
-program.command("list").description("List issues").action(listCommand);
+program
+  .command("list")
+  .description("List issues")
+  .option("--show-triage", "Include triage issues")
+  .option("--show-closed", "Include done and canceled issues")
+  .action(listCommand);
 
 program
   .command("show")

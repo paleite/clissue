@@ -6,7 +6,12 @@ import { loadRegistries } from "../domain/registries.js";
 import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
 
-export async function listCommand() {
+export async function listCommand(options?: {
+  showTriage?: boolean;
+  showClosed?: boolean;
+}) {
+  const showTriage = options?.showTriage ?? false;
+  const showClosed = options?.showClosed ?? false;
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
@@ -71,6 +76,14 @@ export async function listCommand() {
       : [];
 
     if (teamId && rowTeamId !== teamId) {
+      continue;
+    }
+
+    if (!showTriage && isTriageState(stateName)) {
+      continue;
+    }
+
+    if (!showClosed && (stateType === "done" || stateType === "canceled")) {
       continue;
     }
 
@@ -230,4 +243,8 @@ function resolveWorkflowStateType(
 
 function getWorkflowStateGlyph(state: WorkflowStateIdentifier): string {
   return workflowStateToGlyphMap[state];
+}
+
+function isTriageState(stateName: string): boolean {
+  return stateName.trim().toLowerCase() === "triage";
 }

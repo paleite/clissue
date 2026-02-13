@@ -15,7 +15,6 @@ async function setupRepo() {
     path.join(repoRoot, "clissue.config.json"),
     `${JSON.stringify(
       {
-        providerCommandTemplate: "",
         maximumProviderRetries: 1,
         confidenceThreshold: 0.7,
         dataDir: ".clissue",

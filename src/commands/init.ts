@@ -3,7 +3,7 @@ import readline from "node:readline";
 
 import { z } from "zod";
 
-import { loadConfig, writeDefaultConfig } from "../config.js";
+import { loadConfig, upgradeConfig, writeDefaultConfig } from "../config.js";
 import {
   ensureDefaultRegistries,
   type TeamInput,
@@ -13,6 +13,7 @@ import { ensureDir, fileExists } from "../utils/fs.js";
 type InitOptions = {
   teamName?: string;
   teamKey?: string;
+  upgrade?: boolean;
 };
 
 type TeamSeed = {
@@ -31,6 +32,14 @@ const teamSchema = z.object({
 export async function initCommand(options: InitOptions = {}) {
   const repoRoot = process.cwd();
   await writeDefaultConfig(repoRoot);
+  if (options.upgrade) {
+    const upgradeResult = await upgradeConfig(repoRoot);
+    if (upgradeResult.updated) {
+      console.log(`Upgraded config: ${upgradeResult.changes.join("; ")}`);
+    } else {
+      console.log("Config already up to date.");
+    }
+  }
   const { config } = await loadConfig(repoRoot);
   const registryDir = path.join(repoRoot, config.registriesDir);
   const teamsPath = path.join(registryDir, "teams.yml");

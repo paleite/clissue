@@ -25,7 +25,6 @@ async function setupRepo() {
     path.join(repoRoot, "clissue.config.json"),
     `${JSON.stringify(
       {
-        providerCommandTemplate: "",
         maximumProviderRetries: 1,
         confidenceThreshold: 0.7,
         dataDir: ".clissue",
@@ -45,7 +44,7 @@ async function setupRepo() {
   );
   await writeText(
     path.join(registryDir, "workflow-states.yml"),
-    "states:\n  - id: state-1\n    teamId: team-1\n    name: Todo\n    type: unstarted\n    position: 1\n  - id: state-2\n    teamId: team-1\n    name: In Progress\n    type: started\n    position: 2\n  - id: state-3\n    teamId: team-1\n    name: Done\n    type: completed\n    position: 3\n",
+    "states:\n  - id: state-1\n    teamId: team-1\n    name: Todo\n    type: unstarted\n    position: 1\n  - id: state-2\n    teamId: team-1\n    name: In Progress\n    type: started\n    position: 2\n  - id: state-3\n    teamId: team-1\n    name: Done\n    type: completed\n    position: 3\n  - id: state-4\n    teamId: team-1\n    name: Canceled\n    type: canceled\n    position: 4\n  - id: state-5\n    teamId: team-1\n    name: Triage\n    type: backlog\n    position: 0\n",
   );
   await writeText(
     path.join(registryDir, "issue-labels.yml"),
@@ -198,7 +197,7 @@ describe("commands", () => {
     ).toBe(true);
   });
 
-  it("lists issues with labels, state glyphs, and blocked-by details", async () => {
+  it("hides triage and closed issues by default", async () => {
     const repoRoot = await setupRepo();
     await writeIssue(repoRoot, "ALE-1", {
       id: "issue-1",
@@ -213,6 +212,20 @@ describe("commands", () => {
       stateName: "Done",
       priority: 1,
     });
+    await writeIssue(repoRoot, "ALE-3", {
+      id: "issue-3",
+      title: "Audit stale ideas",
+      stateId: "state-5",
+      stateName: "Triage",
+      priority: 4,
+    });
+    await writeIssue(repoRoot, "ALE-4", {
+      id: "issue-4",
+      title: "Remove old fallback",
+      stateId: "state-4",
+      stateName: "Canceled",
+      priority: 4,
+    });
     await writeText(
       path.join(repoRoot, "issues", "ALE-1", "relations.yml"),
       "relations:\n  - relationId: rel-1\n    type: blocked-by\n    relatedIssueId: issue-2\n",
@@ -223,10 +236,54 @@ describe("commands", () => {
     await listCommand();
 
     const lines = logSpy.mock.calls.map((call) => String(call[0]));
+    const hasListedRow = (identifier: string) =>
+      lines.some((line) =>
+        new RegExp(`^\\S+\\s.+\\s${identifier}\\s\\S+\\s`).test(line),
+      );
+
     expect(lines.some((line) => line.includes("ALE-1"))).toBe(true);
+    expect(hasListedRow("ALE-2")).toBe(false);
+    expect(hasListedRow("ALE-3")).toBe(false);
+    expect(hasListedRow("ALE-4")).toBe(false);
     expect(lines.some((line) => line.includes("[labels: bug, ui]"))).toBe(true);
     expect(lines.some((line) => line.includes("(blocked by: ✓ ALE-2)"))).toBe(
       true,
     );
+  });
+
+  it("shows triage and closed issues when requested", async () => {
+    const repoRoot = await setupRepo();
+    await writeIssue(repoRoot, "ALE-1", {
+      id: "issue-1",
+      title: "Active issue",
+    });
+    await writeIssue(repoRoot, "ALE-2", {
+      id: "issue-2",
+      title: "Completed issue",
+      stateId: "state-3",
+      stateName: "Done",
+    });
+    await writeIssue(repoRoot, "ALE-3", {
+      id: "issue-3",
+      title: "Canceled issue",
+      stateId: "state-4",
+      stateName: "Canceled",
+    });
+    await writeIssue(repoRoot, "ALE-4", {
+      id: "issue-4",
+      title: "Triage issue",
+      stateId: "state-5",
+      stateName: "Triage",
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await listCommand({ showClosed: true, showTriage: true });
+
+    const lines = logSpy.mock.calls.map((call) => String(call[0]));
+    expect(lines.some((line) => line.includes("ALE-1"))).toBe(true);
+    expect(lines.some((line) => line.includes("ALE-2"))).toBe(true);
+    expect(lines.some((line) => line.includes("ALE-3"))).toBe(true);
+    expect(lines.some((line) => line.includes("ALE-4"))).toBe(true);
   });
 });
