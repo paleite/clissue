@@ -15,6 +15,10 @@ import { loadConfig } from "../config.js";
 import { readIssue } from "../domain/issue.js";
 import { loadRegistries } from "../domain/registries.js";
 import { readRelations } from "../domain/relations.js";
+import {
+  tokenizeIssueMentions,
+  type IssueMentionSummary,
+} from "./issue-mentions.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
 
 type IssueRow = {
@@ -381,9 +385,7 @@ type IssueDetail = {
   relations: RelationSummary[];
 };
 
-type IssueSummary = {
-  identifier: string;
-  title: string;
+type IssueSummary = IssueMentionSummary & {
   stateType: WorkflowStateIdentifier;
 };
 
@@ -851,47 +853,35 @@ function renderInlineMarkdown(
   return parts;
 }
 
-const ISSUE_IDENTIFIER_IN_TEXT_REGEX = /\b([A-Z][A-Z0-9]{1,9}-[1-9][0-9]*)\b/g;
-
 function renderIssueMentions(
   text: string,
   currentIdentifier: string,
   issueSummaries: Map<string, IssueSummary>,
 ): ReactNode[] {
   const parts: ReactNode[] = [];
-  let cursor = 0;
-  for (const match of text.matchAll(ISSUE_IDENTIFIER_IN_TEXT_REGEX)) {
-    const fullMatch = match[0] ?? "";
-    const start = match.index ?? cursor;
-    const end = start + fullMatch.length;
-
-    if (start > cursor) {
-      parts.push(text.slice(cursor, start));
+  const tokens = tokenizeIssueMentions(text, currentIdentifier, issueSummaries);
+  for (const token of tokens) {
+    if (token.kind === "text") {
+      parts.push(token.value);
+      continue;
     }
 
-    const identifier = match[1] ?? "";
-    const summary = issueSummaries.get(identifier);
-    if (!summary || summary.identifier === currentIdentifier) {
-      parts.push(fullMatch);
-    } else {
-      parts.push(
-        <Text key={`${identifier}-${start}`} backgroundColor="gray" bold>
-          <Text color={getWorkflowStateColor(summary.stateType)}>
-            {getWorkflowStateGlyph(summary.stateType)}
-          </Text>
-          <Text> </Text>
-          <Text color="black">{summary.identifier}</Text>
-          <Text> </Text>
-          <Text color="white">{summary.title}</Text>
-        </Text>,
-      );
-    }
-
-    cursor = end;
-  }
-
-  if (cursor < text.length) {
-    parts.push(text.slice(cursor));
+    const summary = token.summary;
+    parts.push(
+      <Text
+        key={`${summary.identifier}-${token.start}`}
+        backgroundColor="gray"
+        bold
+      >
+        <Text color={getWorkflowStateColor(summary.stateType)}>
+          {getWorkflowStateGlyph(summary.stateType)}
+        </Text>
+        <Text> </Text>
+        <Text color="black">{summary.identifier}</Text>
+        <Text> </Text>
+        <Text color="white">{summary.title}</Text>
+      </Text>,
+    );
   }
 
   return parts;
