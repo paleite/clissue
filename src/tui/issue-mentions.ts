@@ -25,8 +25,8 @@ export function tokenizeIssueMentions<T extends IssueMentionSummary>(
   let cursor = 0;
 
   for (const match of text.matchAll(ISSUE_IDENTIFIER_IN_TEXT_REGEX)) {
-    const fullMatch = match[0] ?? "";
-    const start = match.index ?? cursor;
+    const fullMatch = match[0];
+    const start = match.index;
     const end = start + fullMatch.length;
 
     if (start > cursor) {

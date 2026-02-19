@@ -1,10 +1,9 @@
 import path from "node:path";
 
-import { Box, Text, useApp, useInput, useStdout } from "ink";
+import { Box, type DOMElement, Text, useApp, useInput, useStdout } from "ink";
 import {
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -13,13 +12,23 @@ import {
 
 import { loadConfig } from "../config.js";
 import { readIssue } from "../domain/issue.js";
-import { loadRegistries } from "../domain/registries.js";
-import { readRelations } from "../domain/relations.js";
+import { setIssuePriority } from "../domain/mutations/set-priority.js";
+import { setIssueState } from "../domain/mutations/set-state.js";
 import {
-  tokenizeIssueMentions,
-  type IssueMentionSummary,
-} from "./issue-mentions.js";
+  loadRegistries,
+  type StateRegistryEntry,
+} from "../domain/registries.js";
+import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
+import {
+  type IssueMentionSummary,
+  tokenizeIssueMentions,
+} from "./issue-mentions.js";
+import type {
+  MouseDriver,
+  MouseEvent,
+  MouseSupportStatus,
+} from "./mouse/driver.js";
 
 type IssueRow = {
   identifier: string;
@@ -39,23 +48,47 @@ type GroupedIssues = {
   issues: IssueRow[];
 };
 
+type ReadyState = {
+  status: "ready";
+  teamId: string;
+  teams: Array<{ id: string; key: string; name: string }>;
+  groups: GroupedIssues[];
+  issueIdMap: Map<string, string>;
+  issueSummaries: Map<string, IssueSummary>;
+  issuesDir: string;
+  states: StateRegistryEntry[];
+};
+
 type AppState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | {
-      status: "ready";
-      teamId: string;
-      teams: Array<{ id: string; key: string; name: string }>;
-      groups: GroupedIssues[];
-      issueIdMap: Map<string, string>;
-      issueSummaries: Map<string, IssueSummary>;
-      issuesDir: string;
-    };
+  | ReadyState;
 
 const PROPERTIES_WIDTH = 30;
 const EMPTY_GROUPS: GroupedIssues[] = [];
 
-export function App() {
+type ActivePicker =
+  | { type: "none" }
+  | { type: "state"; identifier: string }
+  | { type: "priority"; identifier: string };
+
+type Action =
+  | { type: "openIssue"; identifier: string }
+  | { type: "openStatePicker"; identifier: string }
+  | { type: "openPriorityPicker"; identifier: string }
+  | { type: "setIssueState"; identifier: string; stateInput: string }
+  | { type: "setIssuePriority"; identifier: string; priority: number }
+  | { type: "closePicker" };
+
+type InteractiveTarget = {
+  id: string;
+  rect: ElementRect;
+  action: Action;
+};
+
+type RegisterInteractiveTarget = (target: InteractiveTarget) => () => void;
+
+export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
   const { exit } = useApp();
   const { stdout } = useStdout();
   const [expandedTeams, setExpandedTeams] = useState<Set<string>>(
@@ -63,62 +96,33 @@ export function App() {
   );
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [view, setView] = useState<"list" | "detail">("list");
-  const [detail, setDetail] = useState<DetailState>({
-    status: "idle",
-  });
+  const [detail, setDetail] = useState<DetailState>({ status: "idle" });
   const [scrollOffset, setScrollOffset] = useState(0);
+  const [activePicker, setActivePicker] = useState<ActivePicker>({
+    type: "none",
+  });
+  const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [state, setState] = useState<AppState>({ status: "loading" });
+
   const screenHeight = stdout.rows;
-
   const mountedRef = useRef(true);
+  const interactiveTargetsRef = useRef<Map<string, InteractiveTarget>>(
+    new Map(),
+  );
 
-  useEffect(() => {
-    mountedRef.current = true;
-    void (async () => {
-      try {
-        const repoRoot = process.cwd();
-        const { config } = await loadConfig(repoRoot);
-        const registries = await loadRegistries(repoRoot, config);
-        const teams = registries.teams;
-        const teamId = teams[0]?.id ?? "";
-        const { groups, issueIdMap, issueSummaries, issuesDir } =
-          await loadGroupedIssues(
-            repoRoot,
-            config.issuesDir,
-            registries.states,
-            teamId,
-          );
+  const registerInteractiveTarget = useCallback<RegisterInteractiveTarget>(
+    (target) => {
+      interactiveTargetsRef.current.set(target.id, target);
 
-        if (!mountedRef.current) {
-          return;
-        }
-
-        setExpandedTeams(new Set(teamId ? [teamId] : []));
-        setState({
-          status: "ready",
-          teamId,
-          teams,
-          groups,
-          issueIdMap,
-          issueSummaries,
-          issuesDir,
-        });
-      } catch (error) {
-        if (!mountedRef.current) {
-          return;
-        }
-
-        const message = error instanceof Error ? error.message : String(error);
-        setState({ status: "error", message });
-      }
-    })();
-
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+      return () => {
+        interactiveTargetsRef.current.delete(target.id);
+      };
+    },
+    [],
+  );
 
   const groups = state.status === "ready" ? state.groups : EMPTY_GROUPS;
+  const preferredTeamId = state.status === "ready" ? state.teamId : undefined;
   const issueItems = useMemo(() => {
     if (groups.length === 0) {
       return [];
@@ -134,11 +138,182 @@ export function App() {
     return items;
   }, [groups]);
 
+  const loadAppData = useCallback(
+    async (preferredTeamIdOverride?: string): Promise<ReadyState> => {
+      const repoRoot = process.cwd();
+      const { config } = await loadConfig(repoRoot);
+      const registries = await loadRegistries(repoRoot, config);
+      const teams = registries.teams;
+      const fallbackTeamId = teams[0]?.id ?? "";
+      const teamId =
+        preferredTeamIdOverride &&
+        teams.some((team) => team.id === preferredTeamIdOverride)
+          ? preferredTeamIdOverride
+          : fallbackTeamId;
+      const {
+        groups: groupedIssues,
+        issueIdMap,
+        issueSummaries,
+        issuesDir,
+      } = await loadGroupedIssues(
+        repoRoot,
+        config.issuesDir,
+        registries.states,
+        teamId,
+      );
+
+      return {
+        status: "ready",
+        teamId,
+        teams,
+        groups: groupedIssues,
+        issueIdMap,
+        issueSummaries,
+        issuesDir,
+        states: registries.states,
+      };
+    },
+    [],
+  );
+
+  const reloadReadyState = useCallback(
+    async (detailIdentifier?: string) => {
+      const nextState = await loadAppData(preferredTeamId);
+      if (!mountedRef.current) {
+        return;
+      }
+
+      setExpandedTeams(new Set(nextState.teamId ? [nextState.teamId] : []));
+      setState(nextState);
+
+      if (detailIdentifier) {
+        const row = findIssueRowByIdentifier(
+          nextState.groups,
+          detailIdentifier,
+        );
+        if (row) {
+          await openDetail(row, nextState, setDetail, setView);
+        }
+      }
+    },
+    [loadAppData, preferredTeamId],
+  );
+
+  const dispatchAction = useCallback(
+    (action: Action) => {
+      if (state.status !== "ready") {
+        return;
+      }
+
+      if (action.type === "openIssue") {
+        const issue = findIssueRowByIdentifier(state.groups, action.identifier);
+        if (issue) {
+          void openDetail(issue, state, setDetail, setView);
+          setActivePicker({ type: "none" });
+        }
+
+        return;
+      }
+
+      if (action.type === "openStatePicker") {
+        setActivePicker({ type: "state", identifier: action.identifier });
+
+        return;
+      }
+
+      if (action.type === "openPriorityPicker") {
+        setActivePicker({ type: "priority", identifier: action.identifier });
+
+        return;
+      }
+
+      if (action.type === "setIssueState") {
+        void (async () => {
+          await setIssueState({
+            repoRoot: process.cwd(),
+            identifier: action.identifier,
+            state: action.stateInput,
+          });
+          if (!mountedRef.current) {
+            return;
+          }
+
+          setActivePicker({ type: "none" });
+          await reloadReadyState(action.identifier);
+        })();
+
+        return;
+      }
+
+      if (action.type === "setIssuePriority") {
+        void (async () => {
+          await setIssuePriority({
+            repoRoot: process.cwd(),
+            identifier: action.identifier,
+            priority: action.priority,
+          });
+          if (!mountedRef.current) {
+            return;
+          }
+
+          setActivePicker({ type: "none" });
+          await reloadReadyState(action.identifier);
+        })();
+
+        return;
+      }
+
+      setActivePicker({ type: "none" });
+    },
+    [reloadReadyState, state],
+  );
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    void (async () => {
+      try {
+        const readyState = await loadAppData();
+
+        if (!mountedRef.current) {
+          return;
+        }
+
+        setExpandedTeams(new Set(readyState.teamId ? [readyState.teamId] : []));
+        setState(readyState);
+      } catch (error) {
+        if (!mountedRef.current) {
+          return;
+        }
+
+        const message = error instanceof Error ? error.message : String(error);
+        setState({ status: "error", message });
+      }
+    })();
+
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [loadAppData]);
+
   useEffect(() => {
     if (selectedIndex >= issueItems.length) {
       setSelectedIndex(issueItems.length === 0 ? 0 : issueItems.length - 1);
     }
   }, [issueItems.length, selectedIndex]);
+
+  useEffect(() => {
+    const unsubscribe = mouseDriver.subscribe((event) => {
+      handleMouseEvent({
+        event,
+        interactiveTargets: interactiveTargetsRef.current,
+        onHoverChange: setHoveredTargetId,
+        onAction: dispatchAction,
+      });
+    });
+
+    return unsubscribe;
+  }, [dispatchAction, mouseDriver]);
 
   useInput((input, key) => {
     if (input === "q") {
@@ -153,16 +328,22 @@ export function App() {
 
     if (view === "detail") {
       if (key.escape || key.leftArrow) {
-        setView("list");
-        setScrollOffset(0);
+        if (activePicker.type !== "none") {
+          setActivePicker({ type: "none" });
+        } else {
+          setView("list");
+          setScrollOffset(0);
+        }
 
         return;
       }
 
-      if (key.downArrow) {
-        setScrollOffset((offset) => offset + 1);
-      } else if (key.upArrow) {
-        setScrollOffset((offset) => Math.max(0, offset - 1));
+      if (activePicker.type === "none") {
+        if (key.downArrow) {
+          setScrollOffset((offset) => offset + 1);
+        } else if (key.upArrow) {
+          setScrollOffset((offset) => Math.max(0, offset - 1));
+        }
       }
 
       return;
@@ -172,7 +353,10 @@ export function App() {
       const selected = issueItems[selectedIndex];
 
       if (selected) {
-        void openDetail(selected.issue, state, setDetail, setView);
+        dispatchAction({
+          type: "openIssue",
+          identifier: selected.issue.identifier,
+        });
       }
 
       return;
@@ -213,16 +397,21 @@ export function App() {
     }
   });
 
+  const mouseStatusText = toMouseStatusLabel(mouseDriver.getStatus());
+
   return (
     <Box flexDirection="row" height={screenHeight}>
-      <Sidebar state={state} expandedTeams={expandedTeams} />
+      <Sidebar
+        state={state}
+        expandedTeams={expandedTeams}
+        mouseStatusText={mouseStatusText}
+      />
       <Box
         flexGrow={1}
         flexDirection="column"
         borderStyle="round"
         borderColor="gray"
         padding={1}
-        // marginLeft={0}
         paddingTop={0}
       >
         {state.status === "loading" && <Text>Loading issues…</Text>}
@@ -230,7 +419,12 @@ export function App() {
           <Text color="red">Error: {state.message}</Text>
         )}
         {state.status === "ready" && view === "list" && (
-          <IssueList groups={state.groups} selectedIndex={selectedIndex} />
+          <IssueList
+            groups={state.groups}
+            selectedIndex={selectedIndex}
+            hoveredTargetId={hoveredTargetId}
+            registerInteractiveTarget={registerInteractiveTarget}
+          />
         )}
         {state.status === "ready" && view === "detail" && (
           <DetailView
@@ -239,6 +433,12 @@ export function App() {
             scrollOffset={scrollOffset}
             onScroll={(offset) => setScrollOffset(offset)}
             viewportHeight={Math.max(screenHeight - 4, 4)}
+            hoveredTargetId={hoveredTargetId}
+            registerInteractiveTarget={registerInteractiveTarget}
+            activePicker={activePicker}
+            statesForTeam={state.states.filter(
+              (stateEntry) => stateEntry.teamId === state.teamId,
+            )}
           />
         )}
       </Box>
@@ -249,17 +449,14 @@ export function App() {
 function Sidebar({
   state,
   expandedTeams,
+  mouseStatusText,
 }: {
   state: AppState;
   expandedTeams: Set<string>;
+  mouseStatusText: string;
 }) {
   return (
-    <Box
-      flexDirection="column"
-      // width={SIDEBAR_WIDTH}
-      // minWidth={SIDEBAR_WIDTH}
-      flexShrink={0}
-    >
+    <Box flexDirection="column" flexShrink={0}>
       <Text color="gray">Your teams</Text>
       <Box marginTop={1} flexDirection="column">
         {state.status === "ready" ? (
@@ -283,7 +480,8 @@ function Sidebar({
           <Text color="gray">Loading…</Text>
         )}
       </Box>
-      <Box marginTop={1}>
+      <Box marginTop={1} flexDirection="column">
+        <Text color="gray">Mouse: {mouseStatusText}</Text>
         <Text color="gray">Press q to quit</Text>
       </Box>
     </Box>
@@ -293,9 +491,13 @@ function Sidebar({
 function IssueList({
   groups,
   selectedIndex,
+  hoveredTargetId,
+  registerInteractiveTarget,
 }: {
   groups: GroupedIssues[];
   selectedIndex: number;
+  hoveredTargetId: string | null;
+  registerInteractiveTarget: RegisterInteractiveTarget;
 }) {
   const columnWidths = useMemo(() => computeColumnWidths(groups), [groups]);
   let cursor = 0;
@@ -307,63 +509,100 @@ function IssueList({
           <Box key={group.title} flexDirection="column" marginBottom={1}>
             <Text color="gray">{group.title}</Text>
             {group.issues.map((issue) => {
-              const isSelected = cursor === selectedIndex;
+              const rowIndex = cursor;
+              const isSelected = rowIndex === selectedIndex;
               cursor += 1;
-              const highlightProps = isSelected
-                ? { color: "white", backgroundColor: "blue" }
-                : {};
-              const stateGlyph = getWorkflowStateGlyph(issue.stateType);
-              const stateColor = getWorkflowStateColor(issue.stateType);
-              const labels =
-                issue.labelNames.length > 0 ? issue.labelNames.join(", ") : "";
-              const created = formatShortDate(issue.createdAt);
-              const updated = formatShortDate(issue.updatedAt);
 
               return (
-                <Box key={issue.identifier} width="100%" {...highlightProps}>
-                  <Box flexGrow={1} paddingRight={1}>
-                    <Box flexDirection="row" gap={1}>
-                      <Box width={columnWidths.priority}>
-                        <Text>{issue.priorityGlyph}</Text>
-                      </Box>
-                      <Box width={columnWidths.identifier}>
-                        <Text>
-                          {issue.identifier.padEnd(columnWidths.identifier)}
-                        </Text>
-                      </Box>
-                      <Box width={columnWidths.state}>
-                        <Text color={stateColor}>
-                          {stateGlyph.padEnd(columnWidths.state)}
-                        </Text>
-                      </Box>
-                      <Box flexGrow={1}>
-                        <Text>{issue.title}</Text>
-                      </Box>
-                    </Box>
-                  </Box>
-                  <Box flexDirection="row" justifyContent="flex-end" gap={1}>
-                    <Box width={columnWidths.labels} justifyContent="flex-end">
-                      <Text color="gray">
-                        {labels.padStart(columnWidths.labels)}
-                      </Text>
-                    </Box>
-                    <Box width={columnWidths.date}>
-                      <Text color="gray">
-                        {created.padEnd(columnWidths.date)}
-                      </Text>
-                    </Box>
-                    <Box width={columnWidths.date}>
-                      <Text color="gray">
-                        {updated.padEnd(columnWidths.date)}
-                      </Text>
-                    </Box>
-                  </Box>
-                </Box>
+                <IssueListRow
+                  key={issue.identifier}
+                  issue={issue}
+                  columnWidths={columnWidths}
+                  isSelected={isSelected}
+                  hoveredTargetId={hoveredTargetId}
+                  registerInteractiveTarget={registerInteractiveTarget}
+                />
               );
             })}
           </Box>
         );
       })}
+    </Box>
+  );
+}
+
+function IssueListRow({
+  issue,
+  columnWidths,
+  isSelected,
+  hoveredTargetId,
+  registerInteractiveTarget,
+}: {
+  issue: IssueRow;
+  columnWidths: {
+    priority: number;
+    identifier: number;
+    state: number;
+    labels: number;
+    date: number;
+  };
+  isSelected: boolean;
+  hoveredTargetId: string | null;
+  registerInteractiveTarget: RegisterInteractiveTarget;
+}) {
+  const rowTargetId = `issue-row:${issue.identifier}`;
+  const rowRef = useRef<DOMElement>(null);
+
+  useInteractiveTarget({
+    targetId: rowTargetId,
+    ref: rowRef,
+    action: { type: "openIssue", identifier: issue.identifier },
+    registerInteractiveTarget,
+  });
+
+  const isHovered = hoveredTargetId === rowTargetId;
+  const highlightProps = isSelected
+    ? { color: "white", backgroundColor: "blue" }
+    : isHovered
+      ? { color: "white", backgroundColor: "gray" }
+      : {};
+  const stateGlyph = getWorkflowStateGlyph(issue.stateType);
+  const stateColor = getWorkflowStateColor(issue.stateType);
+  const labels = issue.labelNames.length > 0 ? issue.labelNames.join(", ") : "";
+  const created = formatShortDate(issue.createdAt);
+  const updated = formatShortDate(issue.updatedAt);
+
+  return (
+    <Box ref={rowRef} width="100%" {...highlightProps}>
+      <Box flexGrow={1} paddingRight={1}>
+        <Box flexDirection="row" gap={1}>
+          <Box width={columnWidths.priority}>
+            <Text>{issue.priorityGlyph}</Text>
+          </Box>
+          <Box width={columnWidths.identifier}>
+            <Text>{issue.identifier.padEnd(columnWidths.identifier)}</Text>
+          </Box>
+          <Box width={columnWidths.state}>
+            <Text color={stateColor}>
+              {stateGlyph.padEnd(columnWidths.state)}
+            </Text>
+          </Box>
+          <Box flexGrow={1}>
+            <Text>{issue.title}</Text>
+          </Box>
+        </Box>
+      </Box>
+      <Box flexDirection="row" justifyContent="flex-end" gap={1}>
+        <Box width={columnWidths.labels} justifyContent="flex-end">
+          <Text color="gray">{labels.padStart(columnWidths.labels)}</Text>
+        </Box>
+        <Box width={columnWidths.date}>
+          <Text color="gray">{created.padEnd(columnWidths.date)}</Text>
+        </Box>
+        <Box width={columnWidths.date}>
+          <Text color="gray">{updated.padEnd(columnWidths.date)}</Text>
+        </Box>
+      </Box>
     </Box>
   );
 }
@@ -401,9 +640,9 @@ type RelationSummary = {
 
 async function openDetail(
   issue: IssueRow,
-  state: Extract<AppState, { status: "ready" }>,
-  setDetail: Dispatch<SetStateAction<DetailState>>,
-  setView: Dispatch<SetStateAction<"list" | "detail">>,
+  state: ReadyState,
+  setDetail: (detail: DetailState) => void,
+  setView: (view: "list" | "detail") => void,
 ) {
   setView("detail");
   setDetail({ status: "loading" });
@@ -431,6 +670,7 @@ async function openDetail(
       issueDir,
       state.issueIdMap,
       state.issuesDir,
+      state.states,
     );
     setDetail({
       status: "ready",
@@ -455,6 +695,7 @@ async function loadRelations(
   issueDir: string,
   issueIdMap: Map<string, string>,
   issuesDir: string,
+  states: StateRegistryEntry[],
 ): Promise<RelationSummary[]> {
   const { relations } = await readRelations(issueDir);
   const summaries = await Promise.all(
@@ -471,7 +712,7 @@ async function loadRelations(
           ? frontMatter.stateName
           : "Unknown";
       const stateType = resolveWorkflowStateType(
-        [],
+        states,
         typeof frontMatter.stateId === "string" ? frontMatter.stateId : "",
       );
       const title =
@@ -502,12 +743,20 @@ function DetailView({
   scrollOffset,
   onScroll,
   viewportHeight,
+  hoveredTargetId,
+  registerInteractiveTarget,
+  activePicker,
+  statesForTeam,
 }: {
   detail: DetailState;
   issueSummaries: Map<string, IssueSummary>;
   scrollOffset: number;
   onScroll: (offset: number) => void;
   viewportHeight: number;
+  hoveredTargetId: string | null;
+  registerInteractiveTarget: RegisterInteractiveTarget;
+  activePicker: ActivePicker;
+  statesForTeam: StateRegistryEntry[];
 }) {
   const height = Math.max(viewportHeight - 2, 3);
   const lines =
@@ -567,13 +816,77 @@ function DetailView({
         <Box flexDirection="column" flexGrow={1} padding={1}>
           <Text color="gray">Properties</Text>
           <Box marginTop={1} flexDirection="column">
-            <Text color={getWorkflowStateColor(detail.issue.stateType)}>
-              {`${getWorkflowStateGlyph(detail.issue.stateType)} ${detail.issue.stateName}`}
-            </Text>
-            <Text>
-              {`${getPriorityGlyph(detail.issue.priority)} ${priorityLabel(detail.issue.priority)}`}
-            </Text>
+            <InteractiveTextLine
+              targetId={`detail-state:${detail.issue.identifier}`}
+              action={{
+                type: "openStatePicker",
+                identifier: detail.issue.identifier,
+              }}
+              registerInteractiveTarget={registerInteractiveTarget}
+              hoveredTargetId={hoveredTargetId}
+              color={getWorkflowStateColor(detail.issue.stateType)}
+              text={`${getWorkflowStateGlyph(detail.issue.stateType)} ${detail.issue.stateName}`}
+            />
+            <InteractiveTextLine
+              targetId={`detail-priority:${detail.issue.identifier}`}
+              action={{
+                type: "openPriorityPicker",
+                identifier: detail.issue.identifier,
+              }}
+              registerInteractiveTarget={registerInteractiveTarget}
+              hoveredTargetId={hoveredTargetId}
+              text={`${getPriorityGlyph(detail.issue.priority)} ${priorityLabel(detail.issue.priority)}`}
+            />
           </Box>
+
+          {activePicker.type === "state" &&
+            activePicker.identifier === detail.issue.identifier && (
+              <Box marginTop={1} flexDirection="column">
+                <Text color="gray">Select state</Text>
+                {statesForTeam
+                  .slice()
+                  .sort((a, b) => a.position - b.position)
+                  .map((stateOption) => (
+                    <InteractiveTextLine
+                      key={stateOption.id}
+                      targetId={`picker-state:${detail.issue.identifier}:${stateOption.id}`}
+                      action={{
+                        type: "setIssueState",
+                        identifier: detail.issue.identifier,
+                        stateInput: stateOption.id,
+                      }}
+                      registerInteractiveTarget={registerInteractiveTarget}
+                      hoveredTargetId={hoveredTargetId}
+                      color={resolveWorkflowStateColorFromType(
+                        stateOption.type,
+                      )}
+                      text={`${resolveWorkflowStateGlyphFromType(stateOption.type)} ${stateOption.name}`}
+                    />
+                  ))}
+              </Box>
+            )}
+
+          {activePicker.type === "priority" &&
+            activePicker.identifier === detail.issue.identifier && (
+              <Box marginTop={1} flexDirection="column">
+                <Text color="gray">Select priority</Text>
+                {[0, 1, 2, 3, 4].map((priority) => (
+                  <InteractiveTextLine
+                    key={priority}
+                    targetId={`picker-priority:${detail.issue.identifier}:${priority}`}
+                    action={{
+                      type: "setIssuePriority",
+                      identifier: detail.issue.identifier,
+                      priority,
+                    }}
+                    registerInteractiveTarget={registerInteractiveTarget}
+                    hoveredTargetId={hoveredTargetId}
+                    text={`${getPriorityGlyph(priority)} ${priorityLabel(priority)}`}
+                  />
+                ))}
+              </Box>
+            )}
+
           <Box marginTop={1} flexDirection="column">
             <Text color="gray">Labels</Text>
             {detail.issue.labels.length === 0 ? (
@@ -603,10 +916,176 @@ function DetailView({
   );
 }
 
+function InteractiveTextLine({
+  targetId,
+  action,
+  registerInteractiveTarget,
+  hoveredTargetId,
+  text,
+  color,
+}: {
+  targetId: string;
+  action: Action;
+  registerInteractiveTarget: RegisterInteractiveTarget;
+  hoveredTargetId: string | null;
+  text: string;
+  color?: string;
+}) {
+  const ref = useRef<DOMElement>(null);
+  useInteractiveTarget({
+    targetId,
+    ref,
+    action,
+    registerInteractiveTarget,
+  });
+  const isHovered = hoveredTargetId === targetId;
+
+  return (
+    <Box ref={ref}>
+      <Text {...(color ? { color } : {})} inverse={isHovered}>
+        {text}
+      </Text>
+    </Box>
+  );
+}
+
+type UseInteractiveTargetInput = {
+  targetId: string;
+  ref: { current: DOMElement | null };
+  action: Action;
+  registerInteractiveTarget: RegisterInteractiveTarget;
+};
+
+function useInteractiveTarget({
+  targetId,
+  ref,
+  action,
+  registerInteractiveTarget,
+}: UseInteractiveTargetInput) {
+  useEffect(() => {
+    const rect = getElementRect(ref.current);
+    if (!rect) {
+      return;
+    }
+
+    return registerInteractiveTarget({
+      id: targetId,
+      rect,
+      action,
+    });
+  });
+}
+
+type ElementRect = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+function getElementRect(node: DOMElement | null): ElementRect | null {
+  if (!node?.yogaNode) {
+    return null;
+  }
+
+  const layout = node.yogaNode.getComputedLayout();
+  const parentPosition = walkParentPosition(node.parentNode);
+
+  return {
+    left: layout.left + parentPosition.x,
+    top: layout.top + parentPosition.y,
+    width: Math.max(1, layout.width),
+    height: Math.max(1, layout.height),
+  };
+}
+
+function walkParentPosition(node: DOMElement | undefined): {
+  x: number;
+  y: number;
+} {
+  let current: DOMElement | undefined = node;
+  let x = 0;
+  let y = 0;
+
+  while (current) {
+    if (!current.yogaNode) {
+      return { x, y };
+    }
+
+    const layout = current.yogaNode.getComputedLayout();
+    x += layout.left;
+    y += layout.top;
+    current = current.parentNode;
+  }
+
+  return { x, y };
+}
+
+function handleMouseEvent({
+  event,
+  interactiveTargets,
+  onHoverChange,
+  onAction,
+}: {
+  event: MouseEvent;
+  interactiveTargets: Map<string, InteractiveTarget>;
+  onHoverChange: (value: string | null) => void;
+  onAction: (action: Action) => void;
+}) {
+  const normalizedX = Math.max(0, event.x - 1);
+  const normalizedY = Math.max(0, event.y - 1);
+  const target = findInteractiveTargetAt(
+    interactiveTargets,
+    normalizedX,
+    normalizedY,
+  );
+
+  if (event.kind === "move") {
+    onHoverChange(target?.id ?? null);
+
+    return;
+  }
+
+  if (event.pressed && target) {
+    onAction(target.action);
+  }
+}
+
+function findInteractiveTargetAt(
+  targets: Map<string, InteractiveTarget>,
+  x: number,
+  y: number,
+): InteractiveTarget | null {
+  const candidates = Array.from(targets.values()).reverse();
+
+  for (const target of candidates) {
+    if (pointInRect(x, y, target.rect)) {
+      return target;
+    }
+  }
+
+  return null;
+}
+
+function pointInRect(x: number, y: number, rect: ElementRect): boolean {
+  return (
+    x >= rect.left &&
+    x < rect.left + rect.width &&
+    y >= rect.top &&
+    y < rect.top + rect.height
+  );
+}
+
 async function loadGroupedIssues(
   repoRoot: string,
   issuesDirName: string,
-  states: Array<{ id: string; name: string; position: number; teamId: string }>,
+  states: Array<{
+    id: string;
+    name: string;
+    position: number;
+    teamId: string;
+    type: string;
+  }>,
   teamId: string,
 ): Promise<{
   groups: GroupedIssues[];
@@ -685,10 +1164,10 @@ async function loadGroupedIssues(
   }
 
   const statesForTeam = states
-    .filter((state) => state.teamId === teamId)
+    .filter((stateEntry) => stateEntry.teamId === teamId)
     .sort((a, b) => a.position - b.position);
   const stateOrder = new Map(
-    statesForTeam.map((state, index) => [state.name, index]),
+    statesForTeam.map((stateEntry, index) => [stateEntry.name, index]),
   );
 
   const groupMap = new Map<string, IssueRow[]>();
@@ -980,6 +1459,44 @@ function resolveWorkflowStateType(
   }
 }
 
+function resolveWorkflowStateGlyphFromType(type: string): string {
+  switch (type) {
+    case "backlog":
+      return getWorkflowStateGlyph("backlog");
+    case "unstarted":
+      return getWorkflowStateGlyph("todo");
+    case "started":
+      return getWorkflowStateGlyph("in-progress");
+    case "completed":
+      return getWorkflowStateGlyph("done");
+    case "canceled":
+      return getWorkflowStateGlyph("canceled");
+    case "duplicate":
+      return getWorkflowStateGlyph("duplicate");
+    default:
+      return getWorkflowStateGlyph("unknown");
+  }
+}
+
+function resolveWorkflowStateColorFromType(type: string): string {
+  switch (type) {
+    case "backlog":
+      return getWorkflowStateColor("backlog");
+    case "unstarted":
+      return getWorkflowStateColor("todo");
+    case "started":
+      return getWorkflowStateColor("in-progress");
+    case "completed":
+      return getWorkflowStateColor("done");
+    case "canceled":
+      return getWorkflowStateColor("canceled");
+    case "duplicate":
+      return getWorkflowStateColor("duplicate");
+    default:
+      return getWorkflowStateColor("unknown");
+  }
+}
+
 function getWorkflowStateGlyph(state: WorkflowStateIdentifier): string {
   return workflowStateToGlyphMap[state];
 }
@@ -1014,4 +1531,22 @@ function computeColumnWidths(groups: GroupedIssues[]) {
     labels: Math.max(labelsWidth, 0),
     date: 6,
   };
+}
+
+function findIssueRowByIdentifier(
+  groups: GroupedIssues[],
+  identifier: string,
+): IssueRow | null {
+  for (const group of groups) {
+    const match = group.issues.find((issue) => issue.identifier === identifier);
+    if (match) {
+      return match;
+    }
+  }
+
+  return null;
+}
+
+function toMouseStatusLabel(status: MouseSupportStatus): "on" | "off" {
+  return status === "enabled" ? "on" : "off";
 }

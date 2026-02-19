@@ -1,10 +1,7 @@
-import path from "node:path";
-
 import { z } from "zod";
 
-import { loadConfig } from "../config.js";
-import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
-import { getPriorityName, listPriorities } from "../domain/priority.js";
+import { setIssuePriority } from "../domain/mutations/set-priority.js";
+import { listPriorities } from "../domain/priority.js";
 
 type PriorityOptions = {
   list?: boolean;
@@ -25,7 +22,6 @@ const priorityInputSchema = z.object({
 
 export async function priorityCommand(options: PriorityOptions) {
   const repoRoot = process.cwd();
-  const { config } = await loadConfig(repoRoot);
 
   if (options.list) {
     listPriorityOptions();
@@ -34,19 +30,13 @@ export async function priorityCommand(options: PriorityOptions) {
   }
 
   const { identifier, priority } = priorityInputSchema.parse(options);
-  const value = priority;
-
-  const issueDir = path.join(repoRoot, config.issuesDir, identifier);
-  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
-  const updated = touchUpdatedAt({
-    ...frontMatter,
-    priority: value,
-    priorityName: getPriorityName(value),
+  const result = await setIssuePriority({
+    repoRoot,
+    identifier,
+    priority,
   });
-  await writeIssueFile(issueDir, updated, body, rawYaml);
-  console.log(
-    `Updated priority for ${identifier} to ${getPriorityName(value)}`,
-  );
+
+  console.log(`Updated priority for ${identifier} to ${result.priorityName}`);
 }
 
 function listPriorityOptions() {

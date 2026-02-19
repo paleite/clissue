@@ -1,14 +1,8 @@
-import path from "node:path";
-
 import { z } from "zod";
 
 import { loadConfig } from "../config.js";
-import { readIssue, touchUpdatedAt, writeIssueFile } from "../domain/issue.js";
-import {
-  loadRegistries,
-  type Registries,
-  type StateRegistryEntry,
-} from "../domain/registries.js";
+import { setIssueState } from "../domain/mutations/set-state.js";
+import { loadRegistries } from "../domain/registries.js";
 
 type StateOptions = {
   list?: boolean;
@@ -23,59 +17,32 @@ const stateInputSchema = z.object({
   state: z.string().min(1, "Provide --identifier and --state, or use --list."),
 });
 
-const teamIdSchema = z.string().min(1, "Issue front-matter missing teamId.");
-
 export async function stateCommand(options: StateOptions) {
   const repoRoot = process.cwd();
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
 
   if (options.list) {
-    listStates(registries);
+    listStates(registries.states);
 
     return;
   }
 
   const { identifier, state: stateInput } = stateInputSchema.parse(options);
-
-  const issueDir = path.join(repoRoot, config.issuesDir, identifier);
-  const { frontMatter, body, rawYaml } = await readIssue(issueDir);
-
-  const teamId = teamIdSchema.parse(frontMatter.teamId);
-  const state = findState(registries, stateInput, teamId);
-  if (!state) {
-    throw new RangeError(`Unknown state: ${stateInput}`);
-  }
-
-  const updated = touchUpdatedAt({
-    ...frontMatter,
-    stateId: state.id,
-    stateName: state.name,
+  const result = await setIssueState({
+    repoRoot,
+    identifier,
+    state: stateInput,
   });
-  await writeIssueFile(issueDir, updated, body, rawYaml);
-  console.log(`Updated state for ${identifier} to ${state.name}`);
+
+  console.log(`Updated state for ${identifier} to ${result.state.name}`);
 }
 
-function listStates(registries: Registries) {
-  const sorted = [...registries.states].sort((a, b) => a.position - b.position);
+function listStates(
+  states: Array<{ id: string; name: string; position: number; type: string }>,
+) {
+  const sorted = [...states].sort((a, b) => a.position - b.position);
   for (const state of sorted) {
     console.log(`${state.name} (${state.type}) [${state.id}]`);
   }
-}
-
-function findState(
-  registries: Registries,
-  input: string,
-  teamId: string,
-): StateRegistryEntry | null {
-  const normalized = input.toLowerCase();
-  const candidates = registries.states.filter(
-    (state) => state.teamId === teamId,
-  );
-
-  return (
-    candidates.find((state) => state.id === input) ??
-    candidates.find((state) => state.name.toLowerCase() === normalized) ??
-    null
-  );
 }
