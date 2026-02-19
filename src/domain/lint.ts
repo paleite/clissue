@@ -37,6 +37,31 @@ type LintConfig = Pick<Config, "dataDir" | "registriesDir" | "issuesDir">;
 
 type RegistryLists = Pick<Registries, "teams" | "states" | "labels">;
 
+const REQUIRED_FRONT_MATTER_FIELDS = [
+  "identifier",
+  "title",
+  "teamKey",
+  "stateName",
+  "labelNames",
+  "id",
+  "teamId",
+  "stateId",
+  "labelIds",
+  "priority",
+  "priorityName",
+  "createdAt",
+  "updatedAt",
+];
+
+const ALLOWED_WORKFLOW_STATE_TYPES = [
+  "triage",
+  "backlog",
+  "unstarted",
+  "started",
+  "completed",
+  "canceled",
+];
+
 export async function lintRepo(
   repoRoot: string,
   config: LintConfig,
@@ -288,22 +313,7 @@ async function removeEmptyYaml(filePath: string, key: string): Promise<void> {
 
 function validateFrontMatter(frontMatter: IssueFrontMatter) {
   const errors: Array<{ field: string; message: string }> = [];
-  const requiredFields = [
-    "identifier",
-    "title",
-    "teamKey",
-    "stateName",
-    "labelNames",
-    "id",
-    "teamId",
-    "stateId",
-    "labelIds",
-    "priority",
-    "priorityName",
-    "createdAt",
-    "updatedAt",
-  ];
-  for (const field of requiredFields) {
+  for (const field of REQUIRED_FRONT_MATTER_FIELDS) {
     if (frontMatter[field] === undefined) {
       errors.push({ field, message: `Missing required field: ${field}` });
     }
@@ -440,16 +450,7 @@ function diagnosticsForState(
     ];
   }
 
-  // TODO: This should be a constant somewhere instead
-  const allowedTypes = [
-    "triage",
-    "backlog",
-    "unstarted",
-    "started",
-    "completed",
-    "canceled",
-  ];
-  if (!allowedTypes.includes(state.type)) {
+  if (!ALLOWED_WORKFLOW_STATE_TYPES.includes(state.type)) {
     return [
       {
         level: "error",
