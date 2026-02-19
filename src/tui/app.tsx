@@ -44,6 +44,7 @@ type AppState =
       teams: Array<{ id: string; key: string; name: string }>;
       groups: GroupedIssues[];
       issueIdMap: Map<string, string>;
+      issueSummaries: Map<string, IssueSummary>;
       issuesDir: string;
     };
 
@@ -76,12 +77,13 @@ export function App() {
         const registries = await loadRegistries(repoRoot, config);
         const teams = registries.teams;
         const teamId = teams[0]?.id ?? "";
-        const { groups, issueIdMap, issuesDir } = await loadGroupedIssues(
-          repoRoot,
-          config.issuesDir,
-          registries.states,
-          teamId,
-        );
+        const { groups, issueIdMap, issueSummaries, issuesDir } =
+          await loadGroupedIssues(
+            repoRoot,
+            config.issuesDir,
+            registries.states,
+            teamId,
+          );
 
         if (!mountedRef.current) {
           return;
@@ -94,6 +96,7 @@ export function App() {
           teams,
           groups,
           issueIdMap,
+          issueSummaries,
           issuesDir,
         });
       } catch (error) {
@@ -228,6 +231,7 @@ export function App() {
         {state.status === "ready" && view === "detail" && (
           <DetailView
             detail={detail}
+            issueSummaries={state.issueSummaries}
             scrollOffset={scrollOffset}
             onScroll={(offset) => setScrollOffset(offset)}
             viewportHeight={Math.max(screenHeight - 4, 4)}
@@ -377,6 +381,12 @@ type IssueDetail = {
   relations: RelationSummary[];
 };
 
+type IssueSummary = {
+  identifier: string;
+  title: string;
+  stateType: WorkflowStateIdentifier;
+};
+
 type RelationSummary = {
   type: string;
   target: {
@@ -486,18 +496,26 @@ async function loadRelations(
 
 function DetailView({
   detail,
+  issueSummaries,
   scrollOffset,
   onScroll,
   viewportHeight,
 }: {
   detail: DetailState;
+  issueSummaries: Map<string, IssueSummary>;
   scrollOffset: number;
   onScroll: (offset: number) => void;
   viewportHeight: number;
 }) {
   const height = Math.max(viewportHeight - 2, 3);
   const lines =
-    detail.status === "ready" ? renderMarkdownLines(detail.issue.body) : [];
+    detail.status === "ready"
+      ? renderMarkdownLines(
+          detail.issue.body,
+          detail.issue.identifier,
+          issueSummaries,
+        )
+      : [];
   const maxOffset = Math.max(0, lines.length - height);
   const offset = Math.min(scrollOffset, maxOffset);
 
@@ -591,6 +609,7 @@ async function loadGroupedIssues(
 ): Promise<{
   groups: GroupedIssues[];
   issueIdMap: Map<string, string>;
+  issueSummaries: Map<string, IssueSummary>;
   issuesDir: string;
 }> {
   const issuesDir = path.join(repoRoot, issuesDirName);
@@ -600,6 +619,7 @@ async function loadGroupedIssues(
 
   const rows: IssueRow[] = [];
   const issueIdMap = new Map<string, string>();
+  const issueSummaries = new Map<string, IssueSummary>();
   for (const folder of issueFolders) {
     const issueDir = path.join(issuesDir, folder);
     if (!(await fileExists(path.join(issueDir, "issue.md")))) {
@@ -623,6 +643,7 @@ async function loadGroupedIssues(
       states,
       typeof frontMatter.stateId === "string" ? frontMatter.stateId : "",
     );
+    issueSummaries.set(folder, { identifier: folder, title, stateType });
     const priority =
       typeof frontMatter.priority === "number"
         ? frontMatter.priority
@@ -706,7 +727,7 @@ async function loadGroupedIssues(
       return a.title.localeCompare(b.title);
     });
 
-  return { groups, issueIdMap, issuesDir };
+  return { groups, issueIdMap, issueSummaries, issuesDir };
 }
 
 function extractTitle(body: string): string | null {
@@ -731,13 +752,24 @@ function formatShortDate(value?: string): string {
   });
 }
 
-function renderMarkdownLines(markdown: string): ReactNode[] {
+function renderMarkdownLines(
+  markdown: string,
+  currentIdentifier: string,
+  issueSummaries: Map<string, IssueSummary>,
+): ReactNode[] {
   const lines = markdown.split("\n");
 
-  return lines.map((line, index) => renderMarkdownLine(line, index));
+  return lines.map((line, index) =>
+    renderMarkdownLine(line, index, currentIdentifier, issueSummaries),
+  );
 }
 
-function renderMarkdownLine(line: string, index: number): ReactNode {
+function renderMarkdownLine(
+  line: string,
+  index: number,
+  currentIdentifier: string,
+  issueSummaries: Map<string, IssueSummary>,
+): ReactNode {
   if (line.startsWith("> ")) {
     return (
       <Text key={index} color="gray">
@@ -746,19 +778,48 @@ function renderMarkdownLine(line: string, index: number): ReactNode {
     );
   }
 
-  return <Text key={index}>{renderInlineMarkdown(line)}</Text>;
+  return (
+    <Text key={index}>
+      {renderInlineMarkdown(line, currentIdentifier, issueSummaries)}
+    </Text>
+  );
 }
 
-function renderInlineMarkdown(line: string): ReactNode[] {
+function renderInlineMarkdown(
+  line: string,
+  currentIdentifier: string,
+  issueSummaries: Map<string, IssueSummary>,
+): ReactNode[] {
   const parts: ReactNode[] = [];
   let remaining = line;
   const patterns: Array<{
     regex: RegExp;
     render: (text: string) => ReactNode;
   }> = [
-    { regex: /\*\*(.+?)\*\*/, render: (text) => <Text bold>{text}</Text> },
-    { regex: /__(.+?)__/, render: (text) => <Text underline>{text}</Text> },
-    { regex: /\*(.+?)\*/, render: (text) => <Text italic>{text}</Text> },
+    {
+      regex: /\*\*(.+?)\*\*/,
+      render: (text) => (
+        <Text bold>
+          {renderIssueMentions(text, currentIdentifier, issueSummaries)}
+        </Text>
+      ),
+    },
+    {
+      regex: /__(.+?)__/,
+      render: (text) => (
+        <Text underline>
+          {renderIssueMentions(text, currentIdentifier, issueSummaries)}
+        </Text>
+      ),
+    },
+    {
+      regex: /\*(.+?)\*/,
+      render: (text) => (
+        <Text italic>
+          {renderIssueMentions(text, currentIdentifier, issueSummaries)}
+        </Text>
+      ),
+    },
   ];
 
   while (remaining.length > 0) {
@@ -778,11 +839,76 @@ function renderInlineMarkdown(line: string): ReactNode[] {
       continue;
     }
 
-    parts.push(remaining[0]);
-    remaining = remaining.slice(1);
+    const nextMarkerIndex = findNextMarkdownMarkerIndex(remaining);
+    const plainText =
+      nextMarkerIndex === -1 ? remaining : remaining.slice(0, nextMarkerIndex);
+    parts.push(
+      ...renderIssueMentions(plainText, currentIdentifier, issueSummaries),
+    );
+    remaining = remaining.slice(plainText.length);
   }
 
   return parts;
+}
+
+const ISSUE_IDENTIFIER_IN_TEXT_REGEX = /\b([A-Z][A-Z0-9]{1,9}-[1-9][0-9]*)\b/g;
+
+function renderIssueMentions(
+  text: string,
+  currentIdentifier: string,
+  issueSummaries: Map<string, IssueSummary>,
+): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const match of text.matchAll(ISSUE_IDENTIFIER_IN_TEXT_REGEX)) {
+    const fullMatch = match[0] ?? "";
+    const start = match.index ?? cursor;
+    const end = start + fullMatch.length;
+
+    if (start > cursor) {
+      parts.push(text.slice(cursor, start));
+    }
+
+    const identifier = match[1] ?? "";
+    const summary = issueSummaries.get(identifier);
+    if (!summary || summary.identifier === currentIdentifier) {
+      parts.push(fullMatch);
+    } else {
+      parts.push(
+        <Text key={`${identifier}-${start}`} backgroundColor="gray" bold>
+          <Text color={getWorkflowStateColor(summary.stateType)}>
+            {getWorkflowStateGlyph(summary.stateType)}
+          </Text>
+          <Text> </Text>
+          <Text color="black">{summary.identifier}</Text>
+          <Text> </Text>
+          <Text color="white">{summary.title}</Text>
+        </Text>,
+      );
+    }
+
+    cursor = end;
+  }
+
+  if (cursor < text.length) {
+    parts.push(text.slice(cursor));
+  }
+
+  return parts;
+}
+
+function findNextMarkdownMarkerIndex(text: string): number {
+  const markerIndices = [
+    text.indexOf("**"),
+    text.indexOf("__"),
+    text.indexOf("*"),
+  ].filter((index) => index >= 0);
+
+  if (markerIndices.length === 0) {
+    return -1;
+  }
+
+  return Math.min(...markerIndices);
 }
 
 type WorkflowStateIdentifier =
