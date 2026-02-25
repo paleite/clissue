@@ -2,6 +2,7 @@
   "name": "clissue",
   "version": "0.1.0",
   "description": "Local-first issue tracking as files",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "clissue": "dist/src/cli.js"
