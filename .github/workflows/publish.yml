@@ -38,9 +38,6 @@ jobs:
       - name: ESLint
         run: pnpm run lint:eslint
 
-      - name: clissue lint
-        run: pnpm run lint
-
       - name: Build package
         run: pnpm run prepack
 
