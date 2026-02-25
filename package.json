@@ -1,25 +1,41 @@
 {
   "name": "clissue",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Local-first issue tracking as files",
+  "homepage": "https://github.com/paleite/clissue#readme",
+  "bugs": {
+    "url": "https://github.com/paleite/clissue/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paleite/clissue.git"
+  },
   "license": "MIT",
+  "author": "Patrick Aleite <paleite@users.noreply.github.com> (https://github.com/paleite)",
   "type": "module",
   "bin": {
     "clissue": "dist/src/cli.js"
   },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "format": "prettier --write .",
     "lint": "pnpm build && node dist/src/cli.js lint",
     "lint:eslint": "eslint .",
     "lint:fix": "pnpm build && node dist/src/cli.js lint --fix",
+    "prepack": "pnpm run build",
+    "release": "np --no-publish",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.0",
-    "@zenobius/ink-mouse": "^1.0.3",
+    "@zenobius/ink-mouse": "^1.0.4",
     "commander": "^14.0.3",
     "ink": "^6.8.0",
     "react": "^19.2.4",
@@ -47,6 +63,7 @@
     "eslint-plugin-unused-imports": "^4.4.1",
     "eslint-plugin-vitest": "^0.5.4",
     "globals": "^17.3.0",
+    "np": "^7.7.0",
     "prettier": "^3.8.1",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.56.1",
