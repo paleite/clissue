@@ -18,7 +18,6 @@ import { searchCommand } from "./commands/search.js";
 import { showCommand } from "./commands/show.js";
 import { skillCommand } from "./commands/skill.js";
 import { stateCommand } from "./commands/state.js";
-import { runTui } from "./tui/run.js";
 
 const packageJsonSchema = z.object({
   description: z.string().min(1),
@@ -143,20 +142,19 @@ program
   .description("Show the clissue skill")
   .action(skillCommand);
 
-function main() {
+async function main() {
   const hasArgs = process.argv.slice(2).length > 0;
   if (!hasArgs && process.stdin.isTTY && process.stdout.isTTY) {
+    const { runTui } = await import("./tui/run.js");
     runTui();
 
     return;
   }
 
-  program.parse();
+  await program.parseAsync();
 }
 
-try {
-  main();
-} catch (error) {
+void main().catch((error) => {
   console.error(error);
   process.exit(1);
-}
+});
