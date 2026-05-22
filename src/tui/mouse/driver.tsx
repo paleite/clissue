@@ -1,13 +1,9 @@
-import {
-  MouseProvider,
-  useMouse,
-  useMouseAction,
-  useMousePosition,
-} from "@zenobius/ink-mouse";
+import { useStdin, useStdout } from "ink";
 import type { PropsWithChildren } from "react";
 import { useEffect } from "react";
 
 import { type MouseSupportStatus, resolveMouseSupportStatus } from "./env.js";
+import { createXtermMouseSession } from "./xterm.js";
 export type { MouseSupportStatus } from "./env.js";
 
 export type MouseEvent = {
@@ -112,58 +108,36 @@ export function MouseDriverProvider({
   }
 
   return (
-    <MouseProvider>
+    <>
       <MouseBridge driver={driver} />
       {children}
-    </MouseProvider>
+    </>
   );
 }
 
 function MouseBridge({ driver }: { driver: MouseDriver }) {
-  const mouse = useMouse();
-  const position = useMousePosition();
-  const action = useMouseAction();
+  const { stdin } = useStdin();
+  const { stdout } = useStdout();
 
   useEffect(() => {
-    driver.bindControls({
-      enable: mouse.enable,
-      disable: mouse.disable,
+    const session = createXtermMouseSession({
+      stdin,
+      stdout,
+      emit: driver.emit,
     });
 
+    driver.bindControls({
+      enable: session.enable,
+      disable: session.disable,
+    });
+
+    driver.updateRuntimeStatus("enabled");
+
     return () => {
-      driver.disable();
+      session.disable();
+      driver.updateRuntimeStatus("disabled");
     };
-  }, [driver, mouse.disable, mouse.enable]);
-
-  useEffect(() => {
-    driver.updateRuntimeStatus(mouse.status);
-  }, [driver, mouse.status]);
-
-  useEffect(() => {
-    driver.emit({ kind: "move", x: position.x, y: position.y });
-  }, [driver, position.x, position.y]);
-
-  useEffect(() => {
-    if (action === "press") {
-      driver.emit({
-        kind: "click",
-        x: position.x,
-        y: position.y,
-        pressed: true,
-      });
-
-      return;
-    }
-
-    if (action === "release") {
-      driver.emit({
-        kind: "click",
-        x: position.x,
-        y: position.y,
-        pressed: false,
-      });
-    }
-  }, [action, driver, position.x, position.y]);
+  }, [driver, stdin, stdout]);
 
   return null;
 }

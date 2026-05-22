@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@zenobius/ink-mouse':
-        specifier: ^1.0.4
-        version: 1.0.4(ink@6.8.0(@types/react@19.2.14)(react@19.2.4))(react@19.2.4)
       commander:
         specifier: ^14.0.3
         version: 14.0.3
@@ -887,12 +884,6 @@ packages:
 
   '@vitest/utils@4.0.18':
     resolution: {integrity: sha512-msMRKLMVLWygpK3u2Hybgi4MNjcYJvwTb0Ru09+fOyCXIgT5raYP041DRRdiJiI3k/2U6SEbAETB3YtBrUkCFA==}
-
-  '@zenobius/ink-mouse@1.0.4':
-    resolution: {integrity: sha512-qcBEZt/xtI3sW8Cs8KX/6f7j20BmPku6EPmetyc4u6shZ88Yj8Yn4hTrQk7wimR60wAjyT5tUres60C+mS/azw==}
-    peerDependencies:
-      ink: ^6.0.1
-      react: ^19.0.0
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -4140,11 +4131,6 @@ snapshots:
     dependencies:
       '@vitest/pretty-format': 4.0.18
       tinyrainbow: 3.0.3
-
-  '@zenobius/ink-mouse@1.0.4(ink@6.8.0(@types/react@19.2.14)(react@19.2.4))(react@19.2.4)':
-    dependencies:
-      ink: 6.8.0(@types/react@19.2.14)(react@19.2.4)
-      react: 19.2.4
 
   acorn-jsx@5.3.2(acorn@8.16.0):
     dependencies:
