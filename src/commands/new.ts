@@ -11,11 +11,11 @@ import {
   writeIssueFile,
 } from "../domain/issue.js";
 import { getPriorityName } from "../domain/priority.js";
+import { findTeamByKey, loadRegistries } from "../domain/registries.js";
 import {
-  findTeamByKey,
-  getSingleTeam,
-  loadRegistries,
-} from "../domain/registries.js";
+  rememberLastTeamId,
+  resolveTeamForReading,
+} from "../domain/clissue-state.js";
 import {
   ensureDir,
   fileExists,
@@ -34,10 +34,29 @@ export async function newCommand(options: NewOptions) {
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
 
-  const team =
-    typeof options.teamKey === "string" && options.teamKey.length > 0
-      ? findTeamByKey(registries.teams, options.teamKey)
-      : getSingleTeam(registries.teams);
+  const hasExplicitTeamKey =
+    typeof options.teamKey === "string" && options.teamKey.length > 0;
+  let team: ReturnType<typeof findTeamByKey> | null = null;
+  if (hasExplicitTeamKey) {
+    const explicitTeamKey = options.teamKey as string;
+    team = findTeamByKey(registries.teams, explicitTeamKey);
+  }
+
+  if (!team && !hasExplicitTeamKey) {
+    const resolved = await resolveTeamForReading(
+      repoRoot,
+      config,
+      registries.teams,
+    );
+    team =
+      resolved.source === "saved" || resolved.source === "single"
+        ? resolved.team
+        : null;
+
+    if (resolved.source === "single" && team) {
+      await rememberLastTeamId(repoRoot, config, team.id);
+    }
+  }
 
   if (!team) {
     if (registries.teams.length === 0) {
@@ -49,7 +68,7 @@ export async function newCommand(options: NewOptions) {
     }
 
     throw new RangeError(
-      "Multiple teams configured. Pass --team-key <teamKey>.",
+      "Multiple teams configured. Pass --team-key <teamKey> once to pick the team.",
     );
   }
 
@@ -94,6 +113,7 @@ export async function newCommand(options: NewOptions) {
     identifier,
     (frontMatter as { id: string }).id,
   );
+  await rememberLastTeamId(repoRoot, config, team.id);
 
   console.log(`Created ${identifier}`);
 }

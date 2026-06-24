@@ -55,6 +55,43 @@ async function setupRepo() {
   return repoRoot;
 }
 
+async function setupMultiTeamRepo() {
+  const repoRoot = await fs.mkdtemp(
+    path.join(os.tmpdir(), "clissue-commands-multi-"),
+  );
+  await writeText(
+    path.join(repoRoot, "clissue.config.json"),
+    `${JSON.stringify(
+      {
+        maximumProviderRetries: 1,
+        confidenceThreshold: 0.7,
+        dataDir: ".clissue",
+        registriesDir: "issues/registry",
+        issuesDir: "issues",
+      },
+      null,
+      2,
+    )}\n`,
+  );
+
+  const registryDir = path.join(repoRoot, "issues/registry");
+  await ensureDir(registryDir);
+  await writeText(
+    path.join(registryDir, "teams.yml"),
+    "teams:\n  - id: team-1\n    key: ALE\n    name: Alpha\n  - id: team-2\n    key: BIZ\n    name: Biz\n",
+  );
+  await writeText(
+    path.join(registryDir, "workflow-states.yml"),
+    "states:\n  - id: state-1\n    teamId: team-1\n    name: Todo\n    type: unstarted\n    position: 1\n  - id: state-2\n    teamId: team-2\n    name: Todo\n    type: unstarted\n    position: 1\n",
+  );
+  await writeText(
+    path.join(registryDir, "issue-labels.yml"),
+    "labels:\n  - id: label-1\n    name: bug\n  - id: label-2\n    name: ui\n",
+  );
+
+  return repoRoot;
+}
+
 async function writeIssue(
   repoRoot: string,
   identifier: string,
@@ -64,6 +101,7 @@ async function writeIssue(
     stateName?: string;
     priority?: number;
     title?: string;
+    teamKey?: string;
     teamId?: string;
     labelNames?: string[];
     body?: string;
@@ -74,7 +112,7 @@ async function writeIssue(
   const frontMatter = createIssueFrontMatter({
     identifier,
     title: input?.title ?? identifier,
-    teamKey: "ALE",
+    teamKey: input?.teamKey ?? "ALE",
     stateName: input?.stateName ?? "Todo",
     labelNames: input?.labelNames ?? [],
     id: input?.id ?? identifier.toLowerCase(),
@@ -149,6 +187,52 @@ describe("commands", () => {
     expect(issue.frontMatter.teamKey).toBe("ALE");
     expect(issue.frontMatter.teamId).toBe("team-1");
     expect(issue.frontMatter.identifier).toBe("ALE-1");
+    const stateRaw = JSON.parse(
+      await fs.readFile(path.join(repoRoot, ".clissue", "state.json"), "utf8"),
+    ) as { lastTeamId?: string };
+    expect(stateRaw.lastTeamId).toBe("team-1");
+  });
+
+  it("remembers last picked team across multi-team issue creation", async () => {
+    const repoRoot = await setupMultiTeamRepo();
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await newCommand({ teamKey: "BIZ", title: "First" });
+    await newCommand({ title: "Second" });
+
+    const first = await readIssue(path.join(repoRoot, "issues", "BIZ-1"));
+    const second = await readIssue(path.join(repoRoot, "issues", "BIZ-2"));
+    expect(first.frontMatter.teamKey).toBe("BIZ");
+    expect(second.frontMatter.teamKey).toBe("BIZ");
+
+    const stateRaw = JSON.parse(
+      await fs.readFile(path.join(repoRoot, ".clissue", "state.json"), "utf8"),
+    ) as { lastTeamId?: string };
+    expect(stateRaw.lastTeamId).toBe("team-2");
+  });
+
+  it("lists issues from last picked team", async () => {
+    const repoRoot = await setupMultiTeamRepo();
+    await writeIssue(repoRoot, "ALE-1", {
+      teamKey: "ALE",
+      teamId: "team-1",
+    });
+    await writeIssue(repoRoot, "BIZ-1", {
+      teamKey: "BIZ",
+      teamId: "team-2",
+    });
+    await writeText(
+      path.join(repoRoot, ".clissue", "state.json"),
+      `${JSON.stringify({ lastTeamId: "team-2" }, null, 2)}\n`,
+    );
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await listCommand();
+
+    expect(logSpy.mock.calls.some((call) => String(call[0]).includes("BIZ-1"))).toBe(true);
+    expect(logSpy.mock.calls.some((call) => String(call[0]).includes("ALE-1"))).toBe(false);
   });
 
   it("adds deduplicated relations and removes them", async () => {

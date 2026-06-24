@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { loadConfig } from "../config.js";
 import { readIssue } from "../domain/issue.js";
+import { resolveTeamForReading } from "../domain/clissue-state.js";
 import { getSingleTeam, loadRegistries } from "../domain/registries.js";
 import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
@@ -19,7 +20,12 @@ export async function listCommand(options?: {
   const issueFolders = (await readDirNames(issuesDir)).filter(
     (dir) => dir !== "registry",
   );
-  const teamId = getSingleTeam(registries.teams)?.id ?? registries.teams[0]?.id ?? "";
+  const { team } = await resolveTeamForReading(
+    repoRoot,
+    config,
+    registries.teams,
+  );
+  const teamId = team?.id ?? getSingleTeam(registries.teams)?.id ?? "";
   const statesForTeam = registries.states
     .filter((state) => state.teamId === teamId)
     .sort((a, b) => a.position - b.position);

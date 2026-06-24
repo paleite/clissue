@@ -127,6 +127,8 @@ clissue new --team-key ALE --title "Add empty state to search results"
 ```
 
 Use `new` when your input is already clear and you want full control.
+If repo has 1 team, or a last-picked team is stored in `.clissue/state.json`,
+`--team-key` can be omitted.
 
 ### propose (LLM-assisted draft)
 

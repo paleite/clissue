@@ -14,11 +14,11 @@ import { loadConfig } from "../config.js";
 import { readIssue } from "../domain/issue.js";
 import { setIssuePriority } from "../domain/mutations/set-priority.js";
 import { setIssueState } from "../domain/mutations/set-state.js";
+import { loadRegistries, type StateRegistryEntry } from "../domain/registries.js";
 import {
-  getSingleTeam,
-  loadRegistries,
-  type StateRegistryEntry,
-} from "../domain/registries.js";
+  rememberLastTeamId,
+  resolveTeamForReading,
+} from "../domain/clissue-state.js";
 import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
 import {
@@ -145,12 +145,22 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
       const { config } = await loadConfig(repoRoot);
       const registries = await loadRegistries(repoRoot, config);
       const teams = registries.teams;
-      const fallbackTeamId = getSingleTeam(teams)?.id ?? teams[0]?.id ?? "";
+      const { team, source } = await resolveTeamForReading(
+        repoRoot,
+        config,
+        teams,
+      );
+      if (source === "single" && team) {
+        await rememberLastTeamId(repoRoot, config, team.id);
+      }
+
       const teamId =
-        preferredTeamIdOverride &&
+        (preferredTeamIdOverride &&
         teams.some((team) => team.id === preferredTeamIdOverride)
           ? preferredTeamIdOverride
-          : fallbackTeamId;
+          : team?.id) ??
+        teams[0]?.id ??
+        "";
       const {
         groups: groupedIssues,
         issueIdMap,
