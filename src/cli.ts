@@ -48,7 +48,7 @@ program
 program
   .command("new")
   .description("Create a new issue without LLM assistance")
-  .requiredOption("--team-key <teamKey>", "Team key (e.g. ALE)")
+  .option("--team-key <teamKey>", "Team key (e.g. ALE)")
   .requiredOption("--title <title>", "Issue title")
   .action(newCommand);
 

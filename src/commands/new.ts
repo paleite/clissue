@@ -11,7 +11,11 @@ import {
   writeIssueFile,
 } from "../domain/issue.js";
 import { getPriorityName } from "../domain/priority.js";
-import { loadRegistries } from "../domain/registries.js";
+import {
+  findTeamByKey,
+  getSingleTeam,
+  loadRegistries,
+} from "../domain/registries.js";
 import {
   ensureDir,
   fileExists,
@@ -21,7 +25,7 @@ import {
 } from "../utils/fs.js";
 
 type NewOptions = {
-  teamKey: string;
+  teamKey?: string;
   title: string;
 };
 
@@ -30,9 +34,23 @@ export async function newCommand(options: NewOptions) {
   const { config } = await loadConfig(repoRoot);
   const registries = await loadRegistries(repoRoot, config);
 
-  const team = registries.teams.find((item) => item.key === options.teamKey);
+  const team =
+    typeof options.teamKey === "string" && options.teamKey.length > 0
+      ? findTeamByKey(registries.teams, options.teamKey)
+      : getSingleTeam(registries.teams);
+
   if (!team) {
-    throw new RangeError(`Unknown team key: ${options.teamKey}`);
+    if (registries.teams.length === 0) {
+      throw new RangeError("No teams configured.");
+    }
+
+    if (typeof options.teamKey === "string" && options.teamKey.length > 0) {
+      throw new RangeError(`Unknown team key: ${options.teamKey}`);
+    }
+
+    throw new RangeError(
+      "Multiple teams configured. Pass --team-key <teamKey>.",
+    );
   }
 
   const state = registries.states

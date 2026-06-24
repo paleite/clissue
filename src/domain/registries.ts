@@ -40,6 +40,20 @@ export type Registries = {
   labels: LabelRegistryEntry[];
 };
 
+export function getSingleTeam(teams: TeamRegistryEntry[]): TeamRegistryEntry | null {
+  return teams.length === 1 ? teams[0] ?? null : null;
+}
+
+export function findTeamByKey(
+  teams: TeamRegistryEntry[],
+  teamKey: string,
+): TeamRegistryEntry | null {
+  return (
+    teams.find((team) => team.key === teamKey) ??
+    null
+  );
+}
+
 export async function loadRegistries(
   repoRoot: string,
   config: Pick<Config, "registriesDir">,

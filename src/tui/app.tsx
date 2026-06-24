@@ -15,6 +15,7 @@ import { readIssue } from "../domain/issue.js";
 import { setIssuePriority } from "../domain/mutations/set-priority.js";
 import { setIssueState } from "../domain/mutations/set-state.js";
 import {
+  getSingleTeam,
   loadRegistries,
   type StateRegistryEntry,
 } from "../domain/registries.js";
@@ -144,7 +145,7 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
       const { config } = await loadConfig(repoRoot);
       const registries = await loadRegistries(repoRoot, config);
       const teams = registries.teams;
-      const fallbackTeamId = teams[0]?.id ?? "";
+      const fallbackTeamId = getSingleTeam(teams)?.id ?? teams[0]?.id ?? "";
       const teamId =
         preferredTeamIdOverride &&
         teams.some((team) => team.id === preferredTeamIdOverride)

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { attachCommand } from "../src/commands/attach.js";
 import { listCommand } from "../src/commands/list.js";
+import { newCommand } from "../src/commands/new.js";
 import { priorityCommand } from "../src/commands/priority.js";
 import { relationCommand } from "../src/commands/relation.js";
 import { stateCommand } from "../src/commands/state.js";
@@ -135,6 +136,19 @@ describe("commands", () => {
     const issue = await readIssue(path.join(repoRoot, "issues", "ALE-1"));
     expect(issue.frontMatter.stateId).toBe("state-2");
     expect(issue.frontMatter.stateName).toBe("In Progress");
+  });
+
+  it("creates new issues from the only configured team without team key", async () => {
+    const repoRoot = await setupRepo();
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await newCommand({ title: "Fix broken picker" });
+
+    const issue = await readIssue(path.join(repoRoot, "issues", "ALE-1"));
+    expect(issue.frontMatter.teamKey).toBe("ALE");
+    expect(issue.frontMatter.teamId).toBe("team-1");
+    expect(issue.frontMatter.identifier).toBe("ALE-1");
   });
 
   it("adds deduplicated relations and removes them", async () => {
