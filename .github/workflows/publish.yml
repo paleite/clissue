@@ -18,10 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # No registry-url: it makes setup-node write a dummy NODE_AUTH_TOKEN
+      # ("XXXXX-XXXXX-XXXXX-XXXXX") into .npmrc, which defeats OIDC trusted
+      # publishing and yields "E404 PUT https://registry.npmjs.org/clissue".
       - uses: actions/setup-node@v4
         with:
           node-version-file: ".nvmrc"
-          registry-url: "https://registry.npmjs.org"
 
       - name: Enable Corepack
         run: corepack enable
