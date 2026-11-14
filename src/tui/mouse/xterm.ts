@@ -5,11 +5,13 @@ const ENABLE_MOUSE =
 const DISABLE_MOUSE =
   "\x1B[?1003l" + "\x1B[?1006l" + "\x1B[?1015l" + "\x1B[?1000l";
 
+// ESC is required to match xterm SGR mouse sequences.
+// eslint-disable-next-line no-control-regex
 const sgrMousePattern = /\x1B\[<(\d+);(\d+);(\d+)([Mm])/g;
 
 type XtermMouseSessionOptions = {
-  stdin: NodeJS.ReadStream;
-  stdout: NodeJS.WriteStream;
+  stdin: NodeJS.ReadableStream;
+  stdout: NodeJS.WritableStream;
   emit: (event: MouseEvent) => void;
 };
 
@@ -62,9 +64,31 @@ export function parseXtermMouseEvents(input: string): MouseEvent[] {
     const y = Number(match[3]);
     const finalByte = match[4];
 
+    // Wheel events use buttons 64-67; the low two bits select the direction.
+    if ((buttonCode & 64) === 64) {
+      const wheel = buttonCode & 3;
+      if (wheel === 0 || wheel === 1) {
+        events.push({
+          kind: "scroll",
+          x,
+          y,
+          direction: wheel === 0 ? "up" : "down",
+        });
+      }
+
+      continue;
+    }
+
+    // The 32 bit marks pointer motion rather than a button press.
+    if ((buttonCode & 32) === 32) {
+      events.push({ kind: "move", x, y });
+
+      continue;
+    }
+
     events.push({ kind: "move", x, y });
 
-    if (buttonCode === 0 || finalByte === "m") {
+    if ((buttonCode & 3) === 0) {
       events.push({
         kind: "click",
         x,

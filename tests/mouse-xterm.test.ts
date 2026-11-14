@@ -17,4 +17,15 @@ describe("xterm mouse parsing", () => {
       { kind: "click", x: 7, y: 3, pressed: false },
     ]);
   });
+
+  it("parses SGR wheel events and ignores horizontal scrolling", () => {
+    expect(
+      parseXtermMouseEvents(
+        "\x1B[<64;5;6M\x1B[<65;5;6M\x1B[<66;5;6M\x1B[<67;5;6M",
+      ),
+    ).toEqual([
+      { kind: "scroll", x: 5, y: 6, direction: "up" },
+      { kind: "scroll", x: 5, y: 6, direction: "down" },
+    ]);
+  });
 });

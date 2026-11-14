@@ -11,6 +11,7 @@ export function runTui() {
       <MouseDriverProvider driver={mouseDriver}>
         <App mouseDriver={mouseDriver} />
       </MouseDriverProvider>,
+      { incrementalRendering: true },
     );
   } catch (error) {
     if (mouseDriver.getStatus() !== "enabled") {
@@ -21,6 +22,6 @@ export function runTui() {
       ...process.env,
       CLISSUE_TUI_MOUSE: "0",
     });
-    render(<App mouseDriver={fallbackDriver} />);
+    render(<App mouseDriver={fallbackDriver} />, { incrementalRendering: true });
   }
 }

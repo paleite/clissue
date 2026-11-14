@@ -1,5 +1,6 @@
 // @ts-check
 import eslint from "@eslint/js";
+import vitest from "@vitest/eslint-plugin";
 import { defineConfig } from "eslint/config";
 import prettier from "eslint-config-prettier";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
@@ -9,7 +10,6 @@ import reactPlugin from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import unusedImports from "eslint-plugin-unused-imports";
-import vitest from "eslint-plugin-vitest";
 import globals from "globals";
 import { configs as tseslintConfigs } from "typescript-eslint";
 
@@ -130,6 +130,14 @@ export default defineConfig([
         { blankLine: "always", prev: "*", next: "return" },
       ],
       "import-x/extensions": ["error", "never", { json: "always" }],
+    },
+  },
+
+  {
+    files: ["**/*.{ts,mts,cts,tsx}"],
+    rules: {
+      // NodeNext requires explicit `.js` (or `.json`) extensions on relative imports.
+      "import-x/extensions": ["error", "always", { ignorePackages: true }],
     },
   },
 

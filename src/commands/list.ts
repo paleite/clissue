@@ -1,8 +1,8 @@
 import path from "node:path";
 
 import { loadConfig } from "../config.js";
-import { readIssue } from "../domain/issue.js";
 import { resolveTeamForReading } from "../domain/clissue-state.js";
+import { readIssue } from "../domain/issue.js";
 import { getSingleTeam, loadRegistries } from "../domain/registries.js";
 import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";

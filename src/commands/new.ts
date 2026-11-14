@@ -1,6 +1,10 @@
 import path from "node:path";
 
 import { type Config, loadConfig } from "../config.js";
+import {
+  rememberLastTeamId,
+  resolveTeamForReading,
+} from "../domain/clissue-state.js";
 import { formatIdentifier } from "../domain/identifiers.js";
 import {
   createIssueFrontMatter,
@@ -12,10 +16,6 @@ import {
 } from "../domain/issue.js";
 import { getPriorityName } from "../domain/priority.js";
 import { findTeamByKey, loadRegistries } from "../domain/registries.js";
-import {
-  rememberLastTeamId,
-  resolveTeamForReading,
-} from "../domain/clissue-state.js";
 import {
   ensureDir,
   fileExists,

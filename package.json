@@ -1,6 +1,6 @@
 {
   "name": "clissue",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local-first issue tracking as files",
   "homepage": "https://github.com/paleite/clissue#readme",
   "bugs": {
@@ -22,7 +22,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/src/cli.js', 0o755)\"",
     "format": "prettier --write .",
     "lint": "pnpm build && node dist/src/cli.js lint",
     "lint:eslint": "eslint .",
@@ -33,36 +33,35 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "commander": "^14.0.3",
-    "ink": "^6.8.0",
-    "react": "^19.2.4",
-    "sql.js": "^1.14.0",
-    "yaml": "^2.8.2",
-    "zod": "^4.3.6"
+    "commander": "^15.1.0",
+    "ink": "^8.0.0",
+    "react": "^19.3.1",
+    "sql.js": "^1.16.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.2",
-    "@tsconfig/strictest": "^2.0.8",
-    "@types/node": "^24",
-    "@types/react": "^19.2.14",
-    "@types/sql.js": "^1.4.9",
-    "@vitest/coverage-v8": "4.0.18",
-    "eslint": "^9.39.2",
+    "@eslint/js": "^9.39.5",
+    "@tsconfig/strictest": "^2.0.9",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/sql.js": "^1.4.11",
+    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-import-resolver-typescript": "^4.4.4",
-    "eslint-plugin-import": "^2.32.0",
-    "eslint-plugin-import-x": "^4.16.1",
-    "eslint-plugin-promise": "^7.2.1",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-import-x": "^4.18.1",
+    "eslint-plugin-promise": "^7.3.0",
     "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-simple-import-sort": "^12.1.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "eslint-plugin-vitest": "^0.5.4",
-    "globals": "^17.3.0",
-    "np": "^7.7.0",
-    "prettier": "^3.8.1",
-    "typescript": "5.9.3",
-    "typescript-eslint": "^8.56.1",
-    "vitest": "^4.0.18"
+    "globals": "^17.14.0",
+    "np": "^12.1.1",
+    "prettier": "^3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0"
   }
 }

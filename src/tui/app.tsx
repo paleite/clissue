@@ -1,24 +1,36 @@
 import path from "node:path";
 
-import { Box, type DOMElement, Text, useApp, useInput, useStdout } from "ink";
 import {
+  Box,
+  type DOMElement,
+  measureElement,
+  Text,
+  useApp,
+  useInput,
+  useWindowSize,
+} from "ink";
+import {
+  createContext,
+  memo,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { loadConfig } from "../config.js";
-import { readIssue } from "../domain/issue.js";
-import { setIssuePriority } from "../domain/mutations/set-priority.js";
-import { setIssueState } from "../domain/mutations/set-state.js";
-import { loadRegistries, type StateRegistryEntry } from "../domain/registries.js";
 import {
   rememberLastTeamId,
   resolveTeamForReading,
 } from "../domain/clissue-state.js";
+import { type IssueFrontMatter, readIssue } from "../domain/issue.js";
+import { setIssuePriority } from "../domain/mutations/set-priority.js";
+import { setIssueState } from "../domain/mutations/set-state.js";
+import { loadRegistries, type StateRegistryEntry } from "../domain/registries.js";
 import { readRelations } from "../domain/relations.js";
 import { fileExists, readDirNames } from "../utils/fs.js";
 import {
@@ -67,6 +79,9 @@ type AppState =
 
 const PROPERTIES_WIDTH = 30;
 const EMPTY_GROUPS: GroupedIssues[] = [];
+const EMPTY_STATES: StateRegistryEntry[] = [];
+const HOVER_THROTTLE_MS = 32;
+const WHEEL_STEP = 3;
 
 type ActivePicker =
   | { type: "none" }
@@ -83,15 +98,61 @@ type Action =
 
 type InteractiveTarget = {
   id: string;
-  rect: ElementRect;
+  node: DOMElement;
   action: Action;
 };
 
 type RegisterInteractiveTarget = (target: InteractiveTarget) => () => void;
 
+type HoverStore = {
+  getHoveredTargetId: () => string | null;
+  setHoveredTargetId: (targetId: string | null) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+function createHoverStore(): HoverStore {
+  let hoveredTargetId: string | null = null;
+  const listeners = new Set<() => void>();
+
+  return {
+    getHoveredTargetId: () => hoveredTargetId,
+    setHoveredTargetId(targetId) {
+      if (hoveredTargetId === targetId) {
+        return;
+      }
+
+      hoveredTargetId = targetId;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+const HoverStoreContext = createContext<HoverStore | null>(null);
+
+function useIsHovered(targetId: string): boolean {
+  const store = useContext(HoverStoreContext);
+  if (!store) {
+    throw new Error("Hover store is not available.");
+  }
+
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.getHoveredTargetId() === targetId,
+    () => false,
+  );
+}
+
 export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
   const { exit } = useApp();
-  const { stdout } = useStdout();
   const [expandedTeams, setExpandedTeams] = useState<Set<string>>(
     () => new Set(),
   );
@@ -102,10 +163,10 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
   const [activePicker, setActivePicker] = useState<ActivePicker>({
     type: "none",
   });
-  const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
+  const [hoverStore] = useState(createHoverStore);
   const [state, setState] = useState<AppState>({ status: "loading" });
 
-  const screenHeight = stdout.rows;
+  const screenHeight = useWindowSize().rows;
   const mountedRef = useRef(true);
   const interactiveTargetsRef = useRef<Map<string, InteractiveTarget>>(
     new Map(),
@@ -124,6 +185,15 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
 
   const groups = state.status === "ready" ? state.groups : EMPTY_GROUPS;
   const preferredTeamId = state.status === "ready" ? state.teamId : undefined;
+  const statesForTeam = useMemo(
+    () =>
+      state.status === "ready"
+        ? state.states
+            .filter((stateEntry) => stateEntry.teamId === state.teamId)
+            .sort((a, b) => a.position - b.position)
+        : EMPTY_STATES,
+    [state],
+  );
   const issueItems = useMemo(() => {
     if (groups.length === 0) {
       return [];
@@ -138,6 +208,29 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
 
     return items;
   }, [groups]);
+
+  const handleWheel = useCallback(
+    (direction: "up" | "down") => {
+      const delta = direction === "down" ? WHEEL_STEP : -WHEEL_STEP;
+      if (view === "detail") {
+        setScrollOffset((offset) => Math.max(0, offset + delta));
+
+        return;
+      }
+
+      if (state.status !== "ready") {
+        return;
+      }
+
+      setSelectedIndex((index) =>
+        Math.max(
+          0,
+          Math.min(index + delta, Math.max(issueItems.length - 1, 0)),
+        ),
+      );
+    },
+    [issueItems.length, state.status, view],
+  );
 
   const loadAppData = useCallback(
     async (preferredTeamIdOverride?: string): Promise<ReadyState> => {
@@ -156,7 +249,7 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
 
       const teamId =
         (preferredTeamIdOverride &&
-        teams.some((team) => team.id === preferredTeamIdOverride)
+        teams.some((candidateTeam) => candidateTeam.id === preferredTeamIdOverride)
           ? preferredTeamIdOverride
           : team?.id) ??
         teams[0]?.id ??
@@ -314,17 +407,44 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
   }, [issueItems.length, selectedIndex]);
 
   useEffect(() => {
-    const unsubscribe = mouseDriver.subscribe((event) => {
+    let pendingHover: MouseEvent | null = null;
+    let hoverTimer: NodeJS.Timeout | undefined;
+
+    const applyMouseEvent = (event: MouseEvent) => {
       handleMouseEvent({
         event,
         interactiveTargets: interactiveTargetsRef.current,
-        onHoverChange: setHoveredTargetId,
+        onHoverChange: hoverStore.setHoveredTargetId,
         onAction: dispatchAction,
+        onScroll: handleWheel,
       });
+    };
+
+    const flushHover = () => {
+      hoverTimer = undefined;
+      const event = pendingHover;
+      pendingHover = null;
+      if (event) {
+        applyMouseEvent(event);
+      }
+    };
+
+    const unsubscribe = mouseDriver.subscribe((event) => {
+      if (event.kind === "click" || event.kind === "scroll") {
+        applyMouseEvent(event);
+
+        return;
+      }
+
+      pendingHover = event;
+      hoverTimer ??= setTimeout(flushHover, HOVER_THROTTLE_MS);
     });
 
-    return unsubscribe;
-  }, [dispatchAction, mouseDriver]);
+    return () => {
+      unsubscribe();
+      clearTimeout(hoverTimer);
+    };
+  }, [dispatchAction, handleWheel, hoverStore, mouseDriver]);
 
   useInput((input, key) => {
     if (input === "q") {
@@ -411,53 +531,52 @@ export function App({ mouseDriver }: { mouseDriver: MouseDriver }) {
   const mouseStatusText = toMouseStatusLabel(mouseDriver.getStatus());
 
   return (
-    <Box flexDirection="row" height={screenHeight}>
-      <Sidebar
-        state={state}
-        expandedTeams={expandedTeams}
-        mouseStatusText={mouseStatusText}
-      />
-      <Box
-        flexGrow={1}
-        flexDirection="column"
-        borderStyle="round"
-        borderColor="gray"
-        padding={1}
-        paddingTop={0}
-      >
-        {state.status === "loading" && <Text>Loading issues…</Text>}
-        {state.status === "error" && (
-          <Text color="red">Error: {state.message}</Text>
-        )}
-        {state.status === "ready" && view === "list" && (
-          <IssueList
-            groups={state.groups}
-            selectedIndex={selectedIndex}
-            hoveredTargetId={hoveredTargetId}
-            registerInteractiveTarget={registerInteractiveTarget}
-          />
-        )}
-        {state.status === "ready" && view === "detail" && (
-          <DetailView
-            detail={detail}
-            issueSummaries={state.issueSummaries}
-            scrollOffset={scrollOffset}
-            onScroll={(offset) => setScrollOffset(offset)}
-            viewportHeight={Math.max(screenHeight - 4, 4)}
-            hoveredTargetId={hoveredTargetId}
-            registerInteractiveTarget={registerInteractiveTarget}
-            activePicker={activePicker}
-            statesForTeam={state.states.filter(
-              (stateEntry) => stateEntry.teamId === state.teamId,
-            )}
-          />
-        )}
+    <HoverStoreContext.Provider value={hoverStore}>
+      <Box flexDirection="row" height={screenHeight}>
+        <Sidebar
+          state={state}
+          expandedTeams={expandedTeams}
+          mouseStatusText={mouseStatusText}
+        />
+        <Box
+          flexGrow={1}
+          flexDirection="column"
+          borderStyle="round"
+          borderColor="gray"
+          paddingX={1}
+          paddingTop={0}
+        >
+          {state.status === "loading" && <Text>Loading issues…</Text>}
+          {state.status === "error" && (
+            <Text color="red">Error: {state.message}</Text>
+          )}
+          {state.status === "ready" && view === "list" && (
+            <IssueList
+              groups={state.groups}
+              selectedIndex={selectedIndex}
+              viewportHeight={Math.max(screenHeight - 2, 4)}
+              registerInteractiveTarget={registerInteractiveTarget}
+            />
+          )}
+          {state.status === "ready" && view === "detail" && (
+            <DetailView
+              detail={detail}
+              issueSummaries={state.issueSummaries}
+              scrollOffset={scrollOffset}
+              onScroll={setScrollOffset}
+              viewportHeight={Math.max(screenHeight - 3, 4)}
+              registerInteractiveTarget={registerInteractiveTarget}
+              activePicker={activePicker}
+              statesForTeam={statesForTeam}
+            />
+          )}
+        </Box>
       </Box>
-    </Box>
+    </HoverStoreContext.Provider>
   );
 }
 
-function Sidebar({
+const Sidebar = memo(function SidebarView({
   state,
   expandedTeams,
   mouseStatusText,
@@ -497,81 +616,122 @@ function Sidebar({
       </Box>
     </Box>
   );
-}
+});
 
-function IssueList({
+type ColumnWidths = {
+  priority: number;
+  identifier: number;
+  state: number;
+  labels: number;
+  date: number;
+};
+
+type ListItem =
+  | { kind: "group"; key: string; title: string }
+  | { kind: "issue"; key: string; issue: IssueRow; index: number };
+
+const IssueList = memo(function IssueListView({
   groups,
   selectedIndex,
-  hoveredTargetId,
+  viewportHeight,
   registerInteractiveTarget,
 }: {
   groups: GroupedIssues[];
   selectedIndex: number;
-  hoveredTargetId: string | null;
+  viewportHeight: number;
   registerInteractiveTarget: RegisterInteractiveTarget;
 }) {
   const columnWidths = useMemo(() => computeColumnWidths(groups), [groups]);
-  let cursor = 0;
+  const items = useMemo(() => {
+    const next: ListItem[] = [];
+    let index = 0;
+    for (const group of groups) {
+      next.push({
+        kind: "group",
+        key: `group:${group.title}`,
+        title: group.title,
+      });
+      for (const issue of group.issues) {
+        next.push({
+          kind: "issue",
+          key: issue.identifier,
+          issue,
+          index,
+        });
+        index += 1;
+      }
+    }
+
+    return next;
+  }, [groups]);
+  const visibleItems = useMemo(
+    () => selectVisibleListItems(items, selectedIndex, viewportHeight),
+    [items, selectedIndex, viewportHeight],
+  );
 
   return (
     <Box flexDirection="column">
-      {groups.map((group) => {
-        return (
-          <Box key={group.title} flexDirection="column" marginBottom={1}>
-            <Text color="gray">{group.title}</Text>
-            {group.issues.map((issue) => {
-              const rowIndex = cursor;
-              const isSelected = rowIndex === selectedIndex;
-              cursor += 1;
-
-              return (
-                <IssueListRow
-                  key={issue.identifier}
-                  issue={issue}
-                  columnWidths={columnWidths}
-                  isSelected={isSelected}
-                  hoveredTargetId={hoveredTargetId}
-                  registerInteractiveTarget={registerInteractiveTarget}
-                />
-              );
-            })}
+      {visibleItems.map((item) =>
+        item.kind === "group" ? (
+          <Box key={item.key}>
+            <Text color="gray">{item.title}</Text>
           </Box>
-        );
-      })}
+        ) : (
+          <IssueListRow
+            key={item.key}
+            issue={item.issue}
+            columnWidths={columnWidths}
+            isSelected={item.index === selectedIndex}
+            registerInteractiveTarget={registerInteractiveTarget}
+          />
+        ),
+      )}
     </Box>
   );
+});
+
+function selectVisibleListItems(
+  items: ListItem[],
+  selectedIndex: number,
+  viewportHeight: number,
+): ListItem[] {
+  const height = Math.max(viewportHeight, 1);
+  if (items.length <= height) {
+    return items;
+  }
+
+  const selectedItemIndex = items.findIndex(
+    (item) => item.kind === "issue" && item.index === selectedIndex,
+  );
+  const startIndex = Math.max(
+    0,
+    Math.min(
+      Math.max(selectedItemIndex, 0) - Math.floor(height / 2),
+      items.length - height,
+    ),
+  );
+
+  return items.slice(startIndex, startIndex + height);
 }
 
-function IssueListRow({
+const IssueListRow = memo(function IssueListRowView({
   issue,
   columnWidths,
   isSelected,
-  hoveredTargetId,
   registerInteractiveTarget,
 }: {
   issue: IssueRow;
-  columnWidths: {
-    priority: number;
-    identifier: number;
-    state: number;
-    labels: number;
-    date: number;
-  };
+  columnWidths: ColumnWidths;
   isSelected: boolean;
-  hoveredTargetId: string | null;
   registerInteractiveTarget: RegisterInteractiveTarget;
 }) {
-  const rowTargetId = `issue-row:${issue.identifier}`;
-  const rowRef = useRef<DOMElement>(null);
-
-  useInteractiveTarget({
-    targetId: rowTargetId,
-    ref: rowRef,
+  const rowRef = useInteractiveTarget({
+    targetId: `issue-row:${issue.identifier}`,
     action: { type: "openIssue", identifier: issue.identifier },
     registerInteractiveTarget,
   });
+  const isHovered = useIsHovered(`issue-row:${issue.identifier}`);
 
-  const isHovered = hoveredTargetId === rowTargetId;
   const highlightProps = isSelected
     ? { color: "white", backgroundColor: "blue" }
     : isHovered
@@ -616,7 +776,7 @@ function IssueListRow({
       </Box>
     </Box>
   );
-}
+});
 
 type DetailState =
   | { status: "idle" }
@@ -748,13 +908,20 @@ async function loadRelations(
   );
 }
 
-function DetailView({
+const MarkdownLine = memo(function MarkdownLineView({
+  line,
+}: {
+  line: ReactNode;
+}) {
+  return <Box>{line}</Box>;
+});
+
+const DetailView = memo(function DetailViewComponent({
   detail,
   issueSummaries,
   scrollOffset,
   onScroll,
   viewportHeight,
-  hoveredTargetId,
   registerInteractiveTarget,
   activePicker,
   statesForTeam,
@@ -764,20 +931,23 @@ function DetailView({
   scrollOffset: number;
   onScroll: (offset: number) => void;
   viewportHeight: number;
-  hoveredTargetId: string | null;
   registerInteractiveTarget: RegisterInteractiveTarget;
   activePicker: ActivePicker;
   statesForTeam: StateRegistryEntry[];
 }) {
-  const height = Math.max(viewportHeight - 2, 3);
-  const lines =
-    detail.status === "ready"
-      ? renderMarkdownLines(
-          detail.issue.body,
-          detail.issue.identifier,
-          issueSummaries,
-        )
-      : [];
+  const height = Math.max(viewportHeight, 3);
+  const readyIssue = detail.status === "ready" ? detail.issue : null;
+  const lines = useMemo(
+    () =>
+      readyIssue
+        ? renderMarkdownLines(
+            readyIssue.body,
+            readyIssue.identifier,
+            issueSummaries,
+          )
+        : [],
+    [issueSummaries, readyIssue],
+  );
   const maxOffset = Math.max(0, lines.length - height);
   const offset = Math.min(scrollOffset, maxOffset);
 
@@ -813,7 +983,7 @@ function DetailView({
         </Box>
         <Box flexDirection="column" flexGrow={1} height={height}>
           {visible.map((line, index) => (
-            <Box key={`${offset}-${index}`}>{line}</Box>
+            <MarkdownLine key={offset + index} line={line} />
           ))}
         </Box>
       </Box>
@@ -834,7 +1004,6 @@ function DetailView({
                 identifier: detail.issue.identifier,
               }}
               registerInteractiveTarget={registerInteractiveTarget}
-              hoveredTargetId={hoveredTargetId}
               color={getWorkflowStateColor(detail.issue.stateType)}
               text={`${getWorkflowStateGlyph(detail.issue.stateType)} ${detail.issue.stateName}`}
             />
@@ -845,7 +1014,6 @@ function DetailView({
                 identifier: detail.issue.identifier,
               }}
               registerInteractiveTarget={registerInteractiveTarget}
-              hoveredTargetId={hoveredTargetId}
               text={`${getPriorityGlyph(detail.issue.priority)} ${priorityLabel(detail.issue.priority)}`}
             />
           </Box>
@@ -854,10 +1022,7 @@ function DetailView({
             activePicker.identifier === detail.issue.identifier && (
               <Box marginTop={1} flexDirection="column">
                 <Text color="gray">Select state</Text>
-                {statesForTeam
-                  .slice()
-                  .sort((a, b) => a.position - b.position)
-                  .map((stateOption) => (
+                {statesForTeam.map((stateOption) => (
                     <InteractiveTextLine
                       key={stateOption.id}
                       targetId={`picker-state:${detail.issue.identifier}:${stateOption.id}`}
@@ -867,7 +1032,6 @@ function DetailView({
                         stateInput: stateOption.id,
                       }}
                       registerInteractiveTarget={registerInteractiveTarget}
-                      hoveredTargetId={hoveredTargetId}
                       color={resolveWorkflowStateColorFromType(
                         stateOption.type,
                       )}
@@ -891,7 +1055,6 @@ function DetailView({
                       priority,
                     }}
                     registerInteractiveTarget={registerInteractiveTarget}
-                    hoveredTargetId={hoveredTargetId}
                     text={`${getPriorityGlyph(priority)} ${priorityLabel(priority)}`}
                   />
                 ))}
@@ -925,31 +1088,27 @@ function DetailView({
       </Box>
     </Box>
   );
-}
+});
 
 function InteractiveTextLine({
   targetId,
   action,
   registerInteractiveTarget,
-  hoveredTargetId,
   text,
   color,
 }: {
   targetId: string;
   action: Action;
   registerInteractiveTarget: RegisterInteractiveTarget;
-  hoveredTargetId: string | null;
   text: string;
   color?: string;
 }) {
-  const ref = useRef<DOMElement>(null);
-  useInteractiveTarget({
+  const ref = useInteractiveTarget({
     targetId,
-    ref,
     action,
     registerInteractiveTarget,
   });
-  const isHovered = hoveredTargetId === targetId;
+  const isHovered = useIsHovered(targetId);
 
   return (
     <Box ref={ref}>
@@ -962,29 +1121,49 @@ function InteractiveTextLine({
 
 type UseInteractiveTargetInput = {
   targetId: string;
-  ref: { current: DOMElement | null };
   action: Action;
   registerInteractiveTarget: RegisterInteractiveTarget;
 };
 
 function useInteractiveTarget({
   targetId,
-  ref,
   action,
   registerInteractiveTarget,
 }: UseInteractiveTargetInput) {
+  const ref = useRef<DOMElement>(null);
+  const actionRef = useRef(action);
+  actionRef.current = action;
+  const actionSignature = describeAction(action);
+
   useEffect(() => {
-    const rect = getElementRect(ref.current);
-    if (!rect) {
+    const node = ref.current;
+    if (!node) {
       return;
     }
 
     return registerInteractiveTarget({
       id: targetId,
-      rect,
-      action,
+      node,
+      action: actionRef.current,
     });
-  });
+  }, [actionSignature, registerInteractiveTarget, targetId]);
+
+  return ref;
+}
+
+function describeAction(action: Action): string {
+  switch (action.type) {
+    case "openIssue":
+    case "openStatePicker":
+    case "openPriorityPicker":
+      return `${action.type}:${action.identifier}`;
+    case "setIssueState":
+      return `${action.type}:${action.identifier}:${action.stateInput}`;
+    case "setIssuePriority":
+      return `${action.type}:${action.identifier}:${String(action.priority)}`;
+    case "closePicker":
+      return action.type;
+  }
 }
 
 type ElementRect = {
@@ -994,55 +1173,25 @@ type ElementRect = {
   height: number;
 };
 
-function getElementRect(node: DOMElement | null): ElementRect | null {
-  if (!node?.yogaNode) {
-    return null;
-  }
-
-  const layout = node.yogaNode.getComputedLayout();
-  const parentPosition = walkParentPosition(node.parentNode);
-
-  return {
-    left: layout.left + parentPosition.x,
-    top: layout.top + parentPosition.y,
-    width: Math.max(1, layout.width),
-    height: Math.max(1, layout.height),
-  };
-}
-
-function walkParentPosition(node: DOMElement | undefined): {
-  x: number;
-  y: number;
-} {
-  let current: DOMElement | undefined = node;
-  let x = 0;
-  let y = 0;
-
-  while (current) {
-    if (!current.yogaNode) {
-      return { x, y };
-    }
-
-    const layout = current.yogaNode.getComputedLayout();
-    x += layout.left;
-    y += layout.top;
-    current = current.parentNode;
-  }
-
-  return { x, y };
-}
-
 function handleMouseEvent({
   event,
   interactiveTargets,
   onHoverChange,
   onAction,
+  onScroll,
 }: {
   event: MouseEvent;
   interactiveTargets: Map<string, InteractiveTarget>;
   onHoverChange: (value: string | null) => void;
   onAction: (action: Action) => void;
+  onScroll: (direction: "up" | "down") => void;
 }) {
+  if (event.kind === "scroll") {
+    onScroll(event.direction);
+
+    return;
+  }
+
   const normalizedX = Math.max(0, event.x - 1);
   const normalizedY = Math.max(0, event.y - 1);
   const target = findInteractiveTargetAt(
@@ -1070,12 +1219,28 @@ function findInteractiveTargetAt(
   const candidates = Array.from(targets.values()).reverse();
 
   for (const target of candidates) {
-    if (pointInRect(x, y, target.rect)) {
+    const rect = measureTargetRect(target.node);
+    if (rect && pointInRect(x, y, rect)) {
       return target;
     }
   }
 
   return null;
+}
+
+function measureTargetRect(node: DOMElement): ElementRect | null {
+  if (!node.yogaNode) {
+    return null;
+  }
+
+  const metrics = measureElement(node);
+
+  return {
+    left: metrics.x,
+    top: metrics.y,
+    width: Math.max(1, metrics.width),
+    height: Math.max(1, metrics.height),
+  };
 }
 
 function pointInRect(x: number, y: number, rect: ElementRect): boolean {
@@ -1085,6 +1250,32 @@ function pointInRect(x: number, y: number, rect: ElementRect): boolean {
     y >= rect.top &&
     y < rect.top + rect.height
   );
+}
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(limit, items.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      const item = items[index];
+      if (item === undefined) {
+        continue;
+      }
+
+      results[index] = await mapper(item);
+    }
+  });
+
+  await Promise.all(workers);
+
+  return results;
 }
 
 async function loadGroupedIssues(
@@ -1109,16 +1300,35 @@ async function loadGroupedIssues(
     (dir) => dir !== "registry",
   );
 
+  type IssueRecord = {
+    folder: string;
+    frontMatter: IssueFrontMatter;
+    body: string;
+  };
+  const records = await mapWithConcurrency(
+    issueFolders,
+    16,
+    async (folder): Promise<IssueRecord | null> => {
+      const issueDir = path.join(issuesDir, folder);
+      if (!(await fileExists(path.join(issueDir, "issue.md")))) {
+        return null;
+      }
+
+      const { frontMatter, body } = await readIssue(issueDir);
+
+      return { folder, frontMatter, body };
+    },
+  );
+
   const rows: IssueRow[] = [];
   const issueIdMap = new Map<string, string>();
   const issueSummaries = new Map<string, IssueSummary>();
-  for (const folder of issueFolders) {
-    const issueDir = path.join(issuesDir, folder);
-    if (!(await fileExists(path.join(issueDir, "issue.md")))) {
+  for (const record of records) {
+    if (!record) {
       continue;
     }
 
-    const { frontMatter, body } = await readIssue(issueDir);
+    const { folder, frontMatter, body } = record;
     if (typeof frontMatter.id === "string") {
       issueIdMap.set(frontMatter.id, folder);
     }
@@ -1249,7 +1459,9 @@ function renderMarkdownLines(
   currentIdentifier: string,
   issueSummaries: Map<string, IssueSummary>,
 ): ReactNode[] {
-  const lines = markdown.split("\n");
+  // A trailing newline would render as an extra blank row at the bottom that
+  // looks like the document's last line was dropped.
+  const lines = markdown.replace(/\n$/, "").split("\n");
 
   return lines.map((line, index) =>
     renderMarkdownLine(line, index, currentIdentifier, issueSummaries),
@@ -1270,6 +1482,11 @@ function renderMarkdownLine(
     );
   }
 
+  // Ink gives an empty <Text> zero height, which would collapse paragraph spacing.
+  if (line.trim().length === 0) {
+    return <Text key={index}> </Text>;
+  }
+
   return (
     <Text key={index}>
       {renderInlineMarkdown(line, currentIdentifier, issueSummaries)}
@@ -1286,28 +1503,28 @@ function renderInlineMarkdown(
   let remaining = line;
   const patterns: Array<{
     regex: RegExp;
-    render: (text: string) => ReactNode;
+    render: (text: string, key: string) => ReactNode;
   }> = [
     {
       regex: /\*\*(.+?)\*\*/,
-      render: (text) => (
-        <Text bold>
+      render: (text, key) => (
+        <Text key={key} bold>
           {renderIssueMentions(text, currentIdentifier, issueSummaries)}
         </Text>
       ),
     },
     {
       regex: /__(.+?)__/,
-      render: (text) => (
-        <Text underline>
+      render: (text, key) => (
+        <Text key={key} underline>
           {renderIssueMentions(text, currentIdentifier, issueSummaries)}
         </Text>
       ),
     },
     {
       regex: /\*(.+?)\*/,
-      render: (text) => (
-        <Text italic>
+      render: (text, key) => (
+        <Text key={key} italic>
           {renderIssueMentions(text, currentIdentifier, issueSummaries)}
         </Text>
       ),
@@ -1320,7 +1537,7 @@ function renderInlineMarkdown(
       const match = pattern.regex.exec(remaining);
 
       if (match && match.index === 0) {
-        parts.push(pattern.render(match[1] ?? ""));
+        parts.push(pattern.render(match[1] ?? "", `inline-${parts.length}`));
         remaining = remaining.slice(match[0].length);
         matched = true;
         break;
@@ -1516,7 +1733,7 @@ function getWorkflowStateColor(state: WorkflowStateIdentifier): string {
   return workflowStateToColorMap[state];
 }
 
-function computeColumnWidths(groups: GroupedIssues[]) {
+function computeColumnWidths(groups: GroupedIssues[]): ColumnWidths {
   let identifierWidth = 0;
   let stateWidth = 0;
   let labelsWidth = 0;

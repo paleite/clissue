@@ -6,12 +6,10 @@ import { type MouseSupportStatus, resolveMouseSupportStatus } from "./env.js";
 import { createXtermMouseSession } from "./xterm.js";
 export type { MouseSupportStatus } from "./env.js";
 
-export type MouseEvent = {
-  kind: "move" | "click";
-  x: number;
-  y: number;
-  pressed?: boolean;
-};
+export type MouseEvent =
+  | { kind: "move"; x: number; y: number }
+  | { kind: "click"; x: number; y: number; pressed: boolean }
+  | { kind: "scroll"; x: number; y: number; direction: "up" | "down" };
 
 type MouseHandler = (event: MouseEvent) => void;
 
