@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import packageJson from "../package.json" with { type: "json" };
 import { attachCommand } from "./commands/attach.js";
+import { exportCommand } from "./commands/export.js";
 import { initCommand } from "./commands/init.js";
 import { labelsCommand } from "./commands/labels.js";
 import { lintCommand } from "./commands/lint.js";
@@ -72,6 +73,14 @@ program
   .option("--show-triage", "Include triage issues")
   .option("--show-closed", "Include done and canceled issues")
   .action(listCommand);
+
+program
+  .command("export")
+  .description("Export issues as a Linear-compatible CSV")
+  .option("--output <path>", "CSV output path (default: linear-export.csv)")
+  .option("--team <teamKey>", "Only export issues for this team")
+  .option("--open", "Export open issues plus issues directly related to them")
+  .action(exportCommand);
 
 program
   .command("show")

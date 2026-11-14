@@ -35,6 +35,7 @@ It’s “local-first”: your tracker lives with your code, works offline, and 
 - Draft issues via LLM into `.clissue/drafts/...` (`clissue propose`)
 - Lint issues, optionally auto-fix (`clissue lint --fix`)
 - List/show/search issues (`clissue list`, `clissue show`, `clissue search`)
+- Export issues as a Linear-compatible CSV (`clissue export`)
 - Attach URLs/files (`clissue attach`)
 - Add/remove relations (`clissue relation`)
 - Update workflow state, labels, priority (`clissue state`, `clissue labels`, `clissue priority`)
@@ -153,6 +154,41 @@ Include triage/closed:
 clissue list --show-triage
 clissue list --show-closed
 ```
+
+### export (Linear import)
+
+Export every issue as a CSV that Linear's importer accepts:
+
+```bash
+clissue export --output linear-export.csv
+```
+
+Export a single team (recommended when the repo has several teams, because
+Linear imports each file into one target team):
+
+```bash
+clissue export --team ALE
+```
+
+Export only open issues, plus any issue directly related to them (even when the
+related issue is closed):
+
+```bash
+clissue export --open --team ALE
+```
+
+Closed means a workflow state of type `completed`, `canceled`, or `duplicate`
+(the canceled/completed default states). A relation in either direction counts:
+a closed issue that links to an open issue is included. Relation expansion is
+one hop, not a transitive component walk. clissue has no "deleted" state; use
+`Canceled` for discarded work.
+
+The export includes title, description, status, priority, labels, team,
+created/updated dates, and started/completed timestamps. clissue stores no
+started/completed timestamps of its own, so those columns use the issue's
+last-updated time; Linear uses them to infer state types for unknown statuses.
+Relations, attachments, and estimates are not part of Linear's CSV format and
+are omitted.
 
 ### show
 

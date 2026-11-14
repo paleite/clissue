@@ -58,6 +58,10 @@ description: clissue CLI reference and operational guidance. Use when working wi
 - clissue search --query "..."
   - Search using the projection DB when available.
 
+- clissue export [--output <PATH>] [--team <TEAM>]
+  - Export issues as a CSV that Linear's importer accepts.
+  - Pass \`--team\` when exporting one of several teams.
+
 - clissue rebuild
   - Rebuild the projection database.
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { attachCommand } from "../src/commands/attach.js";
+import { exportCommand } from "../src/commands/export.js";
 import { listCommand } from "../src/commands/list.js";
 import { newCommand } from "../src/commands/new.js";
 import { priorityCommand } from "../src/commands/priority.js";
@@ -15,8 +16,8 @@ import {
   readIssue,
   writeIssueFile,
 } from "../src/domain/issue.js";
-import { readRelations } from "../src/domain/relations.js";
-import { ensureDir, writeText } from "../src/utils/fs.js";
+import { readRelations, writeRelations } from "../src/domain/relations.js";
+import { ensureDir, readText, writeText } from "../src/utils/fs.js";
 
 async function setupRepo() {
   const repoRoot = await fs.mkdtemp(
@@ -140,6 +141,95 @@ afterEach(() => {
 });
 
 describe("commands", () => {
+  it("exports a Linear-compatible CSV", async () => {
+    const repoRoot = await setupMultiTeamRepo();
+    await writeIssue(repoRoot, "ALE-1", {
+      title: 'Fix "quoted", comma',
+      stateId: "state-2",
+      stateName: "In Progress",
+      priority: 3,
+      labelNames: ["bug", "ui"],
+      body: "## Problem\n\nLine one.\nLine two.\n",
+    });
+    await writeIssue(repoRoot, "ALE-2", {
+      title: "Another alpha issue",
+    });
+    await writeIssue(repoRoot, "BIZ-1", {
+      title: "A biz issue",
+      teamKey: "BIZ",
+      teamId: "team-2",
+      stateName: "Todo",
+    });
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await exportCommand({ output: "out/linear.csv" });
+    const csv = await readText(path.join(repoRoot, "out/linear.csv"));
+
+    expect(csv.startsWith("Id,Team,Title,Description,Status,Estimate,")).toBe(
+      true,
+    );
+    expect(csv).toContain('"Fix ""quoted"", comma"');
+    expect(csv).toContain(",Medium,");
+    expect(csv).toContain('"bug, ui"');
+    expect(csv).toContain('"## Problem\n\nLine one.\nLine two."');
+    expect(csv).toContain("A biz issue");
+    expect(logSpy).toHaveBeenCalledWith("Exported 3 issues to out/linear.csv");
+
+    await exportCommand({ output: "biz.csv", team: "BIZ" });
+    const bizCsv = await readText(path.join(repoRoot, "biz.csv"));
+    expect(bizCsv).toContain("A biz issue");
+    expect(bizCsv).not.toContain("Another alpha issue");
+    expect(logSpy).toHaveBeenCalledWith(
+      "Exported 1 issue to biz.csv (2 other team skipped)",
+    );
+
+    await expect(
+      exportCommand({ output: "missing.csv", team: "NOPE" }),
+    ).rejects.toThrow("Unknown team key: NOPE");
+  });
+
+  it("exports only open issues and directly related issues", async () => {
+    const repoRoot = await setupRepo();
+    const openIssue = await writeIssue(repoRoot, "ALE-1", {});
+    await writeIssue(repoRoot, "ALE-2", {
+      stateId: "state-3",
+      stateName: "Done",
+    });
+    await writeIssue(repoRoot, "ALE-3", {
+      stateId: "state-4",
+      stateName: "Canceled",
+    });
+    await writeIssue(repoRoot, "ALE-4", {
+      stateId: "state-2",
+      stateName: "In Progress",
+    });
+    const linkedClosedIssue = await writeIssue(repoRoot, "ALE-5", {
+      stateId: "state-3",
+      stateName: "Done",
+    });
+    await writeRelations(openIssue, [
+      { relationId: "rel-1", type: "related", relatedIssueId: "ale-2" },
+    ]);
+    await writeRelations(linkedClosedIssue, [
+      { relationId: "rel-2", type: "blocked-by", relatedIssueId: "ale-1" },
+    ]);
+    vi.spyOn(process, "cwd").mockReturnValue(repoRoot);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await exportCommand({ output: "open.csv", open: true });
+    const csv = await readText(path.join(repoRoot, "open.csv"));
+
+    expect(csv).toContain("ALE-1");
+    expect(csv).toContain("ALE-2");
+    expect(csv).toContain("ALE-4");
+    expect(csv).toContain("ALE-5");
+    expect(csv).not.toContain("ALE-3");
+    expect(logSpy).toHaveBeenCalledWith(
+      "Exported 4 issues to open.csv (2 open, 2 related)",
+    );
+  });
+
   it("lists priorities and updates issue priority", async () => {
     const repoRoot = await setupRepo();
     await writeIssue(repoRoot, "ALE-1");
@@ -231,8 +321,12 @@ describe("commands", () => {
 
     await listCommand();
 
-    expect(logSpy.mock.calls.some((call) => String(call[0]).includes("BIZ-1"))).toBe(true);
-    expect(logSpy.mock.calls.some((call) => String(call[0]).includes("ALE-1"))).toBe(false);
+    expect(
+      logSpy.mock.calls.some((call) => String(call[0]).includes("BIZ-1")),
+    ).toBe(true);
+    expect(
+      logSpy.mock.calls.some((call) => String(call[0]).includes("ALE-1")),
+    ).toBe(false);
   });
 
   it("adds deduplicated relations and removes them", async () => {
