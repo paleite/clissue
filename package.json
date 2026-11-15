@@ -1,6 +1,6 @@
 {
   "name": "clissue",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Local-first issue tracking as files",
   "homepage": "https://github.com/paleite/clissue#readme",
   "bugs": {
@@ -18,6 +18,7 @@
   },
   "files": [
     "dist/src",
+    "dist/package.json",
     "README.md",
     "LICENSE"
   ],
