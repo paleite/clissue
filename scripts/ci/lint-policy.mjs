@@ -13,6 +13,7 @@ async function expectRules(filePath, expectedRules) {
     assert.equal(config.rules[rule]?.[0] ?? 0, severity, filePath + ": " + rule);
   }
   assert.ok(!Object.keys(config.rules).some((rule) => rule.startsWith("import/")));
+
   return config;
 }
 
