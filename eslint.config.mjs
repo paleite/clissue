@@ -17,8 +17,11 @@ export default defineConfig([
   { ignores: ["**/coverage/**", "**/dist/**", "**/node_modules/**"] },
 
   eslint.configs.recommended,
-  ...tseslintConfigs.recommended,
-  ...tseslintConfigs.recommendedTypeChecked,
+  {
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    extends: [tseslintConfigs.recommended, tseslintConfigs.recommendedTypeChecked],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+  },
   {
     files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
     languageOptions: {
@@ -26,24 +29,18 @@ export default defineConfig([
         ...globals.node,
         ...globals.es2021,
       },
-      parserOptions: {
-        projectService: {
-          allowDefaultProject: [
-            "*.config.{js,cjs,mjs,ts}",
-            "eslint.config.mjs",
-            "vitest.config.mjs",
-          ],
-        },
-        tsconfigRootDir: import.meta.dirname,
-      },
     },
   },
 
   {
     files: ["src/tui/**/*.{jsx,tsx}"],
-    ...reactPlugin.configs.flat.recommended,
+    extends: [reactPlugin.configs.flat.recommended, reactPlugin.configs.flat["jsx-runtime"]],
     languageOptions: {
       ...reactPlugin.configs.flat.recommended.languageOptions,
+    },
+    rules: {
+      // TypeScript owns the prop contract in TSX.
+      "react/prop-types": "off",
     },
     settings: {
       react: {
@@ -51,9 +48,8 @@ export default defineConfig([
       },
     },
   },
-  reactPlugin.configs.flat["jsx-runtime"],
   {
-    files: ["src/tui/**/*.{jsx,tsx}"],
+    files: ["src/tui/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {
       "react-hooks/rules-of-hooks": "error",
@@ -62,13 +58,13 @@ export default defineConfig([
   },
 
   importX.flatConfigs.recommended,
-  importX.flatConfigs.typescript,
+  { files: ["**/*.{ts,tsx,mts,cts}"], extends: [importX.flatConfigs.typescript] },
   {
     settings: {
       "import-x/resolver-next": [
         createTypeScriptImportResolver({
           alwaysTryTypes: true,
-          project: "tsconfig.json",
+          project: import.meta.dirname + "/tsconfig.json",
           bun: false,
         }),
       ],
@@ -94,7 +90,8 @@ export default defineConfig([
       "unused-imports": unusedImports,
     },
     rules: {
-      "@typescript-eslint/no-unused-vars": "off",
+      // Unused-imports owns both unused symbols and import-only autofix.
+      "no-unused-vars": "off",
       "unused-imports/no-unused-imports": "error",
       "unused-imports/no-unused-vars": [
         "warn",
@@ -117,7 +114,6 @@ export default defineConfig([
     },
   },
 
-  prettier,
 
   {
     files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
@@ -129,7 +125,7 @@ export default defineConfig([
         "warn",
         { blankLine: "always", prev: "*", next: "return" },
       ],
-      "import-x/extensions": ["error", "never", { json: "always" }],
+      "import-x/no-duplicates": "error",
     },
   },
 
@@ -144,6 +140,8 @@ export default defineConfig([
   {
     files: ["**/*.{ts,mts,cts,tsx}"],
     rules: {
+      // Unused-imports is the sole unused symbol diagnostic owner.
+      "@typescript-eslint/no-unused-vars": "off",
       "@typescript-eslint/consistent-type-imports": "warn",
       "no-shadow": "off",
       "@typescript-eslint/no-shadow": "error",
@@ -158,15 +156,22 @@ export default defineConfig([
   },
 
   {
-    files: ["**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
-    rules: { "import-x/first": "off" },
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "import-x/no-default-export": "warn" },
   },
-
   {
-    files: ["**/*.config.{js,mjs,cjs,ts,mts,cts}"],
+    files: ["**/*.{test,spec}.{ts,tsx,mts,cts}", "tests/**/*.ts"],
     rules: {
-      "@typescript-eslint/no-require-imports": "off",
-      "import-x/no-default-export": "off",
+      // Fixtures can intentionally exercise invalid input shapes.
+      "@typescript-eslint/no-explicit-any": "off",
     },
   },
+  {
+    files: ["**/*.config.{ts,mts,cts}"],
+    rules: {
+      // Tooling may require CommonJS interop.
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  prettier,
 ]);
