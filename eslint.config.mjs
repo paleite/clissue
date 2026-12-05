@@ -71,8 +71,6 @@ export default defineConfig([
     },
   },
 
-  // NOTE: eslint-plugin-promise is not properly typed.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   pluginPromise.configs["flat/recommended"],
 
   {
