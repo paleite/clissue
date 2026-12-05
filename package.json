@@ -26,12 +26,13 @@
     "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/src/cli.js', 0o755)\"",
     "format": "prettier --write .",
     "lint": "pnpm build && node dist/src/cli.js lint",
-    "lint:eslint": "eslint .",
+    "lint:eslint": "pnpm lint:policy && eslint --cache --cache-strategy content .",
     "lint:fix": "pnpm build && node dist/src/cli.js lint --fix",
     "prepack": "pnpm run build",
     "release": "np --no-publish",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint:policy": "node scripts/ci/lint-policy.mjs"
   },
   "dependencies": {
     "commander": "^15.1.0",
